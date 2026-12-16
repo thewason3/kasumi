@@ -1,3 +1,4 @@
+import { Avatar } from "./avatar";
 import * as T from "three";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { outline, toon } from "../shaders/ink";
@@ -111,6 +112,12 @@ const navy = 0x182038,
   cloth = 0x303856,
   gold = 0xffb93b;
 export class Rig {
+  avatar?: Avatar;
+  useAvatar(avatar: Avatar) {
+    this.avatar = avatar;
+    this.root.add(avatar.scene);
+    this.hips.visible = false;
+  }
   root = new T.Group();
   hips = joint(this.root);
   body = joint(this.hips);
@@ -323,6 +330,8 @@ export class Rig {
     const [model, ...files] = await Promise.all(
       [url, ...external].map((path) => new GLTFLoader().loadAsync(path)),
     );
+    this.avatar?.scene.removeFromParent();
+    this.avatar = undefined;
     const box = new T.Box3().setFromObject(model.scene),
       scale = 1.96 / box.getSize(new V()).y;
     model.scene.scale.multiplyScalar(scale);
@@ -345,7 +354,29 @@ export class Rig {
     p: number,
     wall: boolean,
     hurt = 0,
+    dash = 0,
+    guard = false,
+    detail = true,
   ) {
+    if (this.avatar) {
+      this.hips.visible = !detail;
+      this.avatar.scene.visible = detail;
+      if (detail) {
+        this.avatar.update(
+          dt,
+          speed,
+          air,
+          charge,
+          act,
+          p,
+          wall,
+          hurt,
+          dash,
+          guard,
+        );
+        return;
+      }
+    }
     const clip =
       this.clips.get(
         act || (charge ? "charge" : air ? "air" : speed > 1 ? "run" : "idle"),
@@ -503,16 +534,24 @@ export function batchRigs(scene: T.Scene, rigs: Rig[]) {
       scene.add(mesh);
       batches.push({ mesh, items });
     }
-  const hidden = new T.Matrix4().makeTranslation(0, -1000, 0);
+
   return () => {
     for (const r of rigs) r.root.updateMatrixWorld(true);
     for (const { mesh, items } of batches) {
-      items.forEach(({ rig, node }, i) =>
-        mesh.setMatrixAt(
-          i,
-          rig.root.visible && rig.hips.visible ? node.matrixWorld : hidden,
-        ),
-      );
+      let count = 0;
+      for (const { rig, node } of items) {
+        if (!rig.root.visible || !rig.hips.visible) continue;
+        mesh.setMatrixAt(count, node.matrixWorld);
+        if (mesh.instanceColor)
+          mesh.setColorAt(
+            count,
+            (node.material as T.MeshStandardMaterial).color,
+          );
+        count++;
+      }
+      mesh.count = count;
+      mesh.visible = count > 0;
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
       mesh.instanceMatrix.needsUpdate = true;
     }
   };

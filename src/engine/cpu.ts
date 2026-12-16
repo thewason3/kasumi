@@ -1,3 +1,4 @@
+import { deform } from "./skinning";
 import * as T from "three";
 import { outline } from "../shaders/ink";
 
@@ -93,8 +94,9 @@ export class CpuRenderer {
     for (const mesh of layer) {
       const g = mesh.geometry as T.BufferGeometry,
         m = mesh.material;
-      const pos = g.attributes.position,
-        normal = g.attributes.normal,
+      const skin = mesh instanceof T.SkinnedMesh ? deform(mesh) : undefined;
+      const pos = skin?.positions ?? g.attributes.position,
+        normal = skin?.normals ?? g.attributes.normal,
         col = g.attributes.color,
         idx = col && pos.count === 161 * 161 ? this.lod(g) : g.index;
       const batched = mesh instanceof T.InstancedMesh;

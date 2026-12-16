@@ -1,3 +1,4 @@
+import { Avatar, roster } from "./animation/avatar";
 import { separateLandings } from "./physics/landing";
 import { feedback, clearFeedback } from "./engine/feedback";
 import { CpuRenderer } from "./engine/cpu";
@@ -227,7 +228,31 @@ window.addEventListener("blur", () => pause());
 window.addEventListener("keydown", (e) => {
   if (e.code === "Escape" || e.code === "KeyP") pause();
 });
+
+let facing = -0.53,
+  demo = Infinity,
+  dragStart = 0;
+const preview = el("preview"),
+  combo = el("combo");
+preview.onpointerdown = (e) => {
+  preview.setPointerCapture(e.pointerId);
+  dragStart = e.clientX;
+};
+preview.onpointermove = (e) => {
+  if (!preview.hasPointerCapture(e.pointerId)) return;
+  facing += (e.clientX - dragStart) * 0.012;
+  dragStart = e.clientX;
+};
+combo.onclick = () => {
+  demo = 0;
+};
 play.onclick = () => {
+  if (!started) {
+    camera.clearViewOffset();
+    player.rig.root.rotation.y = Math.PI;
+    preview.hidden = combo.hidden = true;
+    demo = Infinity;
+  }
   if (finished) {
     resetBattle(spawns);
     lock = undefined;
@@ -480,23 +505,36 @@ function draw(delta: number, alpha = 1) {
       root.position.copy(f.p);
       if (started && root.position.distanceToSquared(f.previous) < 3)
         root.position.lerp(f.previous, 1 - alpha);
-      const angle = Math.atan2(f.dir.x, f.dir.z);
+      const angle =
+        !started && f === player
+          ? facing + 0.12 * Math.sin(clock.value * 0.72)
+          : Math.atan2(f.dir.x, f.dir.z);
       root.rotation.y +=
         Math.atan2(
           Math.sin(angle - root.rotation.y),
           Math.cos(angle - root.rotation.y),
         ) *
         (1 - Math.exp(-22 * dtAnim));
+      let action = f.action,
+        phase = f.poseTime;
+      if (!started && f === player && demo < 1.17) {
+        action = demo < 0.34 ? "strike1" : demo < 0.68 ? "strike2" : "strike3";
+        phase = demo < 0.68 ? (demo % 0.34) / 0.34 : (demo - 0.68) / 0.49;
+        demo += delta * 0.65;
+      }
       f.rig.update(
         dtAnim,
         clock.value,
         f.speed,
         running && !f.ground,
         f.charge,
-        f.action,
-        f.poseTime,
+        action,
+        phase,
         f.wall,
         f.hurt,
+        Math.max(0, f.cd.dash - (duration.dash - 0.17)),
+        f.chain > 0 || (f === player && !!melee),
+        !!context || f === player || f.p.distanceToSquared(player.p) < 225,
       );
       f.aura.visible = f.charge;
       f.aura.position.copy(f.p);
@@ -535,8 +573,16 @@ function draw(delta: number, alpha = 1) {
         (!!player.opponent && player.action.startsWith("strike")),
     );
   else {
-    camera.position.copy(player.p).add(new V(-2.6, 1.75, 4));
-    camera.lookAt(player.p.add(new V(-2.6, 0.53, -2)));
+    camera.position.copy(player.p).add(new V(-0.43, 0.39, 2.41));
+    camera.lookAt(player.p.add(new V(0, -0.06, 0)));
+    camera.setViewOffset(
+      innerWidth,
+      innerHeight,
+      -innerWidth * 0.26,
+      0,
+      innerWidth,
+      innerHeight,
+    );
   }
   if (running) {
     hud();
@@ -545,9 +591,16 @@ function draw(delta: number, alpha = 1) {
   renderer.render(scene, camera);
 }
 async function init() {
-  await createWorld();
+  const [, data] = await Promise.all([
+    createWorld(),
+    roster().catch((err) => {
+      console.warn("Usando el modelo de reserva", err);
+      return null;
+    }),
+  ]);
   spawns.forEach(([x, z], id) => {
     const f = new Fighter(id, x, z);
+    if (data) f.rig.useAvatar(new Avatar(data, id, !!context));
     if (!context) {
       const shadow = new T.Mesh(
         shadowShape,
@@ -572,7 +625,9 @@ async function init() {
   world.step();
   ring();
   draw(0.016);
-  if (!context) el("mode").textContent = "Battle Royale · Modo compatible";
+  if (!context)
+    el("mode").textContent = "Battle Royale · Modo compatible · 1.5";
+  combo.hidden = !data;
   play.disabled = false;
   play.textContent = "Entrar al valle　→";
 

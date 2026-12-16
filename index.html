@@ -408,6 +408,42 @@
           line-height: 1.6;
         }
       }
+
+      #preview {
+        position: absolute;
+        left: 55%;
+        top: 0;
+        width: 45%;
+        height: 88%;
+        cursor: grab;
+        touch-action: none;
+      }
+      #preview:active {
+        cursor: grabbing;
+      }
+      #combo {
+        position: absolute;
+        left: 76%;
+        transform: translateX(-50%) skew(-8deg);
+        bottom: 5%;
+        background: #11213cee;
+        border: 1px solid #ffcd73;
+        color: #ffcd73;
+        padding: 9px 18px;
+        font-size: 12px;
+        white-space: nowrap;
+        margin: 0;
+      }
+      #combo:hover {
+        background: #ffc056;
+        color: #142135;
+      }
+      @media (max-width: 900px) {
+        #menu a {
+          bottom: 1%;
+          right: 3%;
+        }
+      }
     </style>
   </head>
   <body>
@@ -428,7 +464,7 @@
     </div>
     <div id="menu">
       <main>
-        <small id="mode">Battle Royale　 /　 1 vs. 5</small>
+        <small id="mode">Battle Royale　 /　 1 vs. 5　 /　 1.5</small>
         <h1>KASUMI</h1>
         <h2 id="title">El valle del sello</h2>
         <p id="story">
@@ -456,6 +492,8 @@
           soltar rival　 <b>C + E</b> Katon potenciado
         </footer>
       </main>
+      <div id="preview" title="Arrastra para girar al personaje"></div>
+      <button id="combo" hidden>▶ Ver combo</button>
       <a href="https://github.com/thewason3/kasumi/archive/refs/heads/main.zip"
         >Descargar proyecto ↓</a
       >

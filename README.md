@@ -3,6 +3,18 @@
 
 Juego local para un jugador con teclado y ratón. Si WebGL 2 no está disponible se activa el renderizado por CPU. Usa un navegador de escritorio con aceleración gráfica. Personajes, escenarios y sonidos generados por código. No requiere servicios de terceros durante la partida.
 
+## Fase 1.5 · Personajes de Blender
+
+Arrastra al personaje en la portada para girarlo. Pulsa **Ver combo** para revisar los tres movimientos a cámara lenta. En la partida, los golpes siguen el tiempo del combate.
+
+Los seis luchadores comparten un modelo con tres peinados y seis paletas. Cada uno tiene su propia pose. Hay 15 animaciones para desplazamiento, salto, escalada, aterrizaje, guardia, ataques, carga y reacción al daño. En modo compatible, los rivales a 15 m o más usan el modelo simplificado para reducir el trabajo de la CPU.
+
+El [archivo editable de Blender](art/Kasumi.blend) incluye la malla, el esqueleto y las acciones. El navegador descarga [un único GLB](public/models/kasumi.glb). Para regenerar ambos archivos desde la raíz, usa Blender 4.3.2 y ejecuta el comando siguiente. Guarda antes una copia de las ediciones manuales porque el proceso sobrescribe ambos archivos.
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python art/kasumi.py
+```
+
 ## Arranque
 Con Node 22.12+ ejecuta `npm ci` y `npm run dev`. Abre la dirección de Vite. Para producción, `npm run build` seguido de `npm run preview`. Las rutas relativas permiten publicar el contenido de dist en cualquier subdirectorio. Para actualizar GitHub Pages, publica la compilación en la raíz de la rama gh-pages. El enlace de descarga del menú apunta al código fuente de main.
 
@@ -24,7 +36,7 @@ Queda en pie frente a cinco rivales. La primera contracción empieza a los 30 s.
 | Esc o P | Pausa |
 
 ## Pruebas
-Con Vite en localhost:5173, Python 3, Playwright para Python y Chromium en /usr/bin/chromium, ejecuta `npm test`, `python3 tests/melee.py` y `python3 tests/landing.py`. Los escenarios controlados suspenden la decisión de los bots para aislar colisiones, daño, cierre, victoria y reinicio. Las herramientas de inspección de partida solo se incluyen en desarrollo.
+Con Vite en localhost:5173, Python 3, Playwright para Python y Chromium en /usr/bin/chromium, ejecuta `npm test`, `python3 tests/melee.py`, `python3 tests/landing.py` y `python3 tests/animation.py`. Los escenarios controlados suspenden la decisión de los bots para aislar colisiones, daño, cierre, victoria y reinicio. Las herramientas de inspección de partida solo se incluyen en desarrollo.
 
 ## Extender
-Consulta [el documento de diseño](docs/GDD_ROADMAP.md). Para probar un modelo externo, llama a `await player.rig.replace('/avatar.glb', ['/clips.glb'])` tras crear al jugador. Usa eje Y vertical, frente +Z, mismo esqueleto y nombres idle, run, air, charge, strike1, strike2, strike3, cast y throw. No se incluyen archivos GLB.
+Consulta [el documento de diseño](docs/GDD_ROADMAP.md). Para probar un modelo externo, llama a `await player.rig.replace('/avatar.glb', ['/clips.glb'])` tras crear al jugador. Usa eje Y vertical, frente +Z, mismo esqueleto y nombres idle, run, air, charge, strike1, strike2, strike3, cast y throw.
