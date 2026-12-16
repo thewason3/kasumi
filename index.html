@@ -347,8 +347,69 @@
           padding: 12px;
         }
       }
+      #mouseSettings {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        color: #f7eedb;
+        font: 600 13px Arial;
+        margin: 6px 0 12px;
+      }
+      #sensitivity {
+        width: 130px;
+        accent-color: #ffbc53;
+        cursor: pointer;
+      }
+      #mouseSettings output {
+        min-width: 42px;
+        color: #ffcc73;
+      }
+      #closeHint {
+        position: absolute;
+        left: 50%;
+        bottom: 18%;
+        transform: translateX(-50%);
+        font: bold 13px Arial;
+        color: #ffe4a4;
+        background: #10192ce6;
+        padding: 6px 12px;
+        border-bottom: 2px solid #ffa533;
+        white-space: nowrap;
+      }
+      #closeHint:empty {
+        display: none;
+      }
+      #cross.ready {
+        border-color: #ffb548;
+        box-shadow: 0 0 0 3px #18223499;
+      }
+      canvas {
+        cursor: none;
+      }
+      @media (max-height: 675px) {
+        #menu {
+          padding: 2vh 5vw;
+        }
+        main h1 {
+          margin-top: 8px;
+          font-size: clamp(55px, 10vh, 82px);
+        }
+        main h2 {
+          margin-bottom: 8px;
+        }
+        main p {
+          margin: 4px 0;
+        }
+        main button {
+          margin: 8px 0;
+          padding: 11px 24px;
+        }
+        main footer {
+          line-height: 1.6;
+        }
+      }
     </style>
-    <script type="module" crossorigin src="./assets/index-DkFOrree.js"></script>
+    <script type="module" crossorigin src="./assets/index-CGI2dfmo.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/physics-CKC5f6tm.js">
     <link rel="modulepreload" crossorigin href="./assets/graphics-LSOmZg8f.js">
   </head>
@@ -364,6 +425,7 @@
       <div id="stats" class="panel"></div>
       <div class="panel" id="mission"></div>
       <div id="cross"></div>
+      <div id="closeHint"></div>
       <div id="skills"></div>
       <div id="hint"></div>
     </div>
@@ -373,18 +435,28 @@
         <h1>KASUMI</h1>
         <h2 id="title">El valle del sello</h2>
         <p id="story">
-          Sobrevive al cierre de la barrera. Busca el pergamino dorado para
-          ganar velocidad y recuperar chakra más rápido.
+          Mantén el clic izquierdo cerca de un rival para acercarte, dar dos
+          puñetazos y rematar con una patada.
         </p>
         <button id="play" disabled>Preparando valle…</button>
+        <label id="mouseSettings" for="sensitivity"
+          >Sensibilidad del ratón
+          <input
+            type="range"
+            min="35"
+            max="220"
+            step="5"
+            value="100"
+            id="sensitivity"
+          /><output id="sensitivityValue">100%</output></label
+        >
         <footer>
           <b>WASD</b> Mover　 <b>Shift</b> Correr y trepar　
-          <b>Espacio</b> Doble salto<br /><b>F</b> Dash　 <b>Clic</b> Combo　
-          <b>C</b> Chakra　 <b>Q</b> Kunai　 <b>E</b> Katon<br /><b>R</b>
-          Sustitución　 <b>Ratón / ↑↓←→</b> Cámara　 <b>Esc</b> Pausa<br /><b
-            >T</b
-          >
-          Fijar o soltar rival　 <b>C + E</b> Katon potenciado
+          <b>Espacio</b> Doble salto<br /><b>F</b> Dash　
+          <b>Clic izq. / J</b> Taijutsu　 <b>C</b> Chakra　 <b>Q</b> Kunai　
+          <b>E</b> Katon<br /><b>R</b> Sustitución　
+          <b>Ratón / ↑↓←→</b> Cámara　 <b>Esc</b> Pausa<br /><b>T</b> Fijar o
+          soltar rival　 <b>C + E</b> Katon potenciado
         </footer>
       </main>
       <a href="https://github.com/thewason3/kasumi/archive/refs/heads/main.zip"
