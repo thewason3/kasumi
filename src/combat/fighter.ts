@@ -1,0 +1,435 @@
+import { sound } from "../engine/sound";
+import * as T from "three";
+import R from "@dimforge/rapier3d-compat";
+import { world, scene, V, ray, height } from "../physics/world";
+import { Rig } from "../animation/rig";
+import { burst } from "./effects";
+import { field, toon } from "../shaders/ink";
+export const fighters: Fighter[] = [];
+export const dt = 1 / 60;
+export const duration = { dash: 1.65, throw: 1.1, cast: 4, swap: 10 };
+export const impact = { freeze: 0, shake: 0, flash: 0 };
+const up = new V(0, 1, 0),
+  down = new V(0, -1, 0);
+export class Fighter {
+  rig: Rig;
+  body: R.RigidBody;
+  hp = 100;
+  chakra = 100;
+  buff = false;
+  speed = 0;
+  ground = false;
+  wall = false;
+  charge = false;
+  dir = new V(0, 0, -1);
+  push = new V();
+  dashDir = new V();
+  aim = new V();
+  jumps = 0;
+  cd = { dash: 0, throw: 0, cast: 0, swap: 0 };
+  inv = 0;
+  hurt = 0;
+  action = "";
+  elapsed = 0;
+  length = 1;
+  combo = 0;
+  chain = 0;
+  queued = false;
+  fired = false;
+  last?: Fighter;
+  aura = new T.Mesh(new T.SphereGeometry(1, 14, 12), field("aura"));
+  constructor(
+    public id: number,
+    x: number,
+    z: number,
+  ) {
+    this.rig = new Rig(
+      [0xf33228, 0x8c55fb, 0xffae1a, 0x15ddc1, 0xe74794, 0x79cc36][id],
+    );
+    this.body = world.createRigidBody(
+      R.RigidBodyDesc.dynamic()
+        .setTranslation(x, height(x, z) + 1, z)
+        .lockRotations()
+        .setCcdEnabled(true)
+        .setCanSleep(false),
+    );
+    world.createCollider(
+      R.ColliderDesc.capsule(0.53, 0.37).setFriction(0).setMass(1),
+      this.body,
+    );
+    scene.add(this.rig.root, this.aura);
+    this.aura.scale.set(0.72, 1.28, 0.72);
+    this.aura.visible = false;
+    fighters.push(this);
+  }
+  get p() {
+    return new V().copy(this.body.translation());
+  }
+  move(
+    d: T.Vector3,
+    sprint = false,
+    jump = false,
+    dash = false,
+    charge = false,
+  ) {
+    for (const k of Object.keys(this.cd) as (keyof typeof duration)[])
+      this.cd[k] = Math.max(0, this.cd[k] - dt);
+    this.inv -= dt;
+    this.hurt -= dt;
+    this.chain -= dt;
+    const p = this.p,
+      v = this.body.linvel();
+    this.ground = !!ray(p, down, 1.04) && v.y < 2 && v.y > -5;
+    if (this.ground) this.jumps = 0;
+    this.charge = charge && !this.action && this.hurt <= 0;
+    this.chakra = Math.min(
+      100,
+      this.chakra + dt * (this.charge ? 32 : this.buff ? 10 : 3),
+    );
+    if (this.charge) burst(p, 0x33ceff, 5, 0.6, 0.074, 0.65, 2.8, 0.83);
+    if (this.hurt > 0) d.setScalar(0);
+    if (d.lengthSq() && !this.action) this.dir.copy(d);
+    // Dos sondas laterales cubren juntas estrechas entre tramos de muro.
+    const side = new V(-d.z, 0, d.x);
+    const hit =
+      sprint && d.lengthSq() && this.chakra > 1 && !this.charge
+        ? (ray(p, d, 0.8) ??
+          ray(p.clone().addScaledVector(side, 0.14), d, 0.8) ??
+          ray(p.clone().addScaledVector(side, -0.14), d, 0.8))
+        : null;
+    this.wall = !!hit && Math.abs(hit.normal.y) < 0.32 && v.y < 9;
+    if (this.wall) {
+      this.chakra -= dt * 19;
+      this.jumps = 1;
+    }
+    if (dash && !this.cd.dash && this.hurt <= 0) {
+      if (!this.id) sound(420, 75, 0.2, 0.04, "triangle");
+      this.cd.dash = duration.dash;
+      this.dashDir.copy(d.lengthSq() ? d : this.dir);
+      this.inv = 0.12;
+    }
+    const rushing = this.cd.dash > duration.dash - 0.17;
+    let vy = this.wall ? 8 : v.y;
+    if (jump && this.jumps < 2 && this.hurt <= 0) {
+      vy = 10;
+      this.jumps++;
+      this.wall = false;
+      burst(p.clone().addScaledVector(up, -0.8), 0xf8efd4, 13, 3, 0.1);
+    }
+    this.speed = rushing
+      ? 25
+      : this.wall
+        ? 8
+        : d.length() *
+          (this.charge ? 1.25 : this.action ? 2 : sprint ? 10 : 5.8) *
+          (this.buff ? 1.26 : 1);
+    const vel = (rushing ? this.dashDir : d).clone().multiplyScalar(this.speed);
+    if (rushing) burst(p, 0x8dfcff, 12, 1, 0.17, 0.28, 0, 0.6);
+    vel.y = rushing ? 1 : vy;
+    vel.add(this.push);
+    this.push.multiplyScalar(0.82);
+    if (Math.hypot(p.x, p.z) > 73)
+      vel.addScaledVector(new V(-p.x, 0, -p.z).normalize(), 17);
+    this.body.setLinvel(vel, true);
+    this.advance();
+  }
+  start(kind: "strike" | "cast" | "throw", aim: T.Vector3) {
+    if (this.hurt > 0 || this.charge) return;
+    if (this.action) {
+      if (
+        kind === "strike" &&
+        this.action.startsWith("strike") &&
+        this.elapsed > 0.08
+      )
+        this.queued = true;
+      return;
+    }
+    if (kind === "strike") {
+      this.combo = this.chain > 0 ? (this.combo % 3) + 1 : 1;
+      this.chain = 0.86;
+      this.length = this.combo === 3 ? 0.52 : 0.34;
+      this.action = kind + this.combo;
+    } else {
+      if (this.cd[kind] || (kind === "cast" && this.chakra < 30)) return;
+      if (kind === "cast") this.chakra -= 30;
+      this.cd[kind] = duration[kind];
+      this.action = kind;
+      this.length = kind === "cast" ? 0.65 : 0.34;
+    }
+    this.aim.copy(aim).normalize();
+    this.dir.copy(aim).setY(0).normalize();
+    this.elapsed = 0;
+    this.fired = false;
+  }
+  advance() {
+    if (!this.action) return;
+    this.elapsed += dt;
+    if (
+      !this.fired &&
+      this.elapsed >= this.length * (this.action === "cast" ? 0.58 : 0.37)
+    ) {
+      this.fired = true;
+      if (this.action.startsWith("strike")) {
+        const center = this.p.addScaledVector(this.dir, 1.12);
+        world.intersectionsWithShape(
+          center,
+          new T.Quaternion(),
+          new R.Ball(1.04),
+          (c) => {
+            const victim = fighters.find(
+              (f) => f.body.handle === c.parent()?.handle,
+            );
+            if (
+              victim &&
+              victim !== this &&
+              victim.hp > 0 &&
+              !blocked(this.p, victim.p)
+            ) {
+              victim.damage(
+                this.combo === 3 ? 22 : 13,
+                this,
+                this.combo === 3 ? 17 : 5,
+              );
+            }
+            return true;
+          },
+        );
+      } else shoot(this, this.action === "cast");
+    }
+    if (this.elapsed >= this.length) {
+      this.action = "";
+      if (this.queued) {
+        this.queued = false;
+        this.start("strike", this.aim);
+      }
+    }
+  }
+  damage(amount: number, from?: Fighter, force = 0) {
+    if (this.hp <= 0 || (from && this.inv > 0)) return;
+    this.hp = Math.max(0, this.hp - amount * (from?.id && this.id ? 0.64 : 1));
+    if (from) {
+      if (!this.id || !from.id) sound(150, 32, 0.23, 0.16, "triangle");
+      this.last = from;
+      this.hurt = 0.14;
+      this.push.copy(
+        this.p.sub(from.p).setY(0).normalize().multiplyScalar(force),
+      );
+      this.push.y = force * 0.055;
+      burst(this.p, 0xffc238, 26, 7, 0.09);
+      burst(this.p, 0xffffda, 14, 5, 0.06);
+      if (!this.id || !from.id) {
+        impact.shake = 0.13;
+        impact.freeze = 0.055;
+        if (!this.id) impact.flash = 0.32;
+      }
+    }
+    if (!this.hp) {
+      this.body.setEnabled(false);
+      this.rig.root.visible = this.aura.visible = false;
+      burst(this.p, 0xffffff, 70, 4, 0.25, 0.7);
+    }
+  }
+  swap(enemy?: Fighter) {
+    if (this.cd.swap) return;
+    const old = this.p;
+    for (let i = 0; i < 12; i++) {
+      const next =
+        i === 0 && enemy && enemy.p.distanceTo(old) < 12
+          ? enemy.p.addScaledVector(enemy.dir, -2.4)
+          : old
+              .clone()
+              .add(new V(Math.sin(i * 2.4) * 6, 0, Math.cos(i * 2.4) * 6));
+      const floor = ray(next.clone().setY(old.y + 4), down, 30);
+      if (!floor || floor.normal.y < 0.6) continue;
+      next.y = old.y + 5 - floor.timeOfImpact;
+      if (
+        world.intersectionWithShape(
+          next,
+          new T.Quaternion(),
+          new R.Capsule(0.53, 0.37),
+        )
+      )
+        continue;
+      if (!this.id) sound(700, 45, 0.44);
+      this.cd.swap = duration.swap;
+      this.inv = 0.7;
+      this.hurt = 0;
+      this.push.setScalar(0);
+      this.body.setTranslation(next, true);
+      this.body.setLinvel(new V(), true);
+      this.action = "";
+      this.queued = false;
+      burst(old, 0xdce5eb, 95, 3, 0.42, 0.85, 1, 0.95);
+      const log = new T.Mesh(logGeo, toon(0x854128));
+      scene.add(log);
+      for (const s of [-1, 1]) {
+        const end = new T.Mesh(endGeo, toon(0xe8ac62));
+        end.position.y = s * 0.72;
+        log.add(end);
+      }
+      const b = world.createRigidBody(
+        R.RigidBodyDesc.dynamic()
+          .setTranslation(old.x, old.y, old.z)
+          .setAngvel(new V(2, 1, 3)),
+      );
+      world.createCollider(R.ColliderDesc.cylinder(0.72, 0.25), b);
+      logs.push({ b, log, time: 4 });
+      return;
+    }
+  }
+}
+export function blocked(a: T.Vector3, b: T.Vector3) {
+  return !!ray(a, b.clone().sub(a).normalize(), a.distanceTo(b));
+}
+const logs: { b: R.RigidBody; log: T.Mesh; time: number }[] = [],
+  logGeo = new T.CylinderGeometry(0.25, 0.25, 1.44, 10),
+  endGeo = new T.CylinderGeometry(0.251, 0.251, 0.02, 10);
+const shots: {
+  owner: Fighter;
+  body: R.RigidBody;
+  mesh: T.Mesh;
+  fire: boolean;
+  time: number;
+}[] = [];
+const ball = new T.IcosahedronGeometry(0.48, 2),
+  blade = new T.OctahedronGeometry(0.125),
+  hot = new T.MeshBasicMaterial({ color: 0xffeb75 });
+function shoot(owner: Fighter, fire: boolean) {
+  if (!owner.id)
+    sound(
+      fire ? 170 : 960,
+      fire ? 35 : 230,
+      fire ? 0.5 : 0.15,
+      0.075,
+      "triangle",
+    );
+  const dir = owner.aim,
+    p = owner.p.addScaledVector(up, 0.31).addScaledVector(dir, 1);
+  const mesh = new T.Mesh(fire ? ball : blade, fire ? hot : toon(0x292642));
+  if (fire) mesh.add(new T.PointLight(0xff650e, 38, 9));
+  else {
+    mesh.scale.z = 3;
+    mesh.quaternion.setFromUnitVectors(new V(0, 0, 1), dir);
+  }
+  scene.add(mesh);
+  mesh.position.copy(p);
+  const vel = dir.clone().multiplyScalar(fire ? 23 : 38);
+  if (!fire) vel.y += 2.4;
+  const body = world.createRigidBody(
+    R.RigidBodyDesc.dynamic()
+      .setTranslation(p.x, p.y, p.z)
+      .setLinvel(vel.x, vel.y, vel.z)
+      .setGravityScale(fire ? 0 : 0.43)
+      .setCcdEnabled(true),
+  );
+  world.createCollider(
+    R.ColliderDesc.ball(fire ? 0.42 : 0.11).setSensor(true),
+    body,
+  );
+  shots.push({ owner, body, mesh, fire, time: 2.6 });
+}
+export function projectiles() {
+  for (let i = shots.length - 1; i >= 0; i--) {
+    const s = shots[i],
+      { owner, body, mesh, fire } = s,
+      p = new V().copy(body.translation()),
+      travel = p.clone().sub(mesh.position);
+    const hit = world.castShape(
+      mesh.position,
+      new T.Quaternion(),
+      travel,
+      new R.Ball(fire ? 0.42 : 0.11),
+      0,
+      1,
+      true,
+      R.QueryFilterFlags.EXCLUDE_SENSORS,
+      undefined,
+      undefined,
+      owner.body,
+    );
+    mesh.position.copy(p);
+    burst(
+      p,
+      fire ? 0xff4c0b : 0xdffaff,
+      fire ? 12 : 2,
+      1,
+      fire ? 0.23 : 0.05,
+      0.26,
+      1,
+      fire ? 0.55 : 0.08,
+    );
+    if (hit || (s.time -= dt) < 0) {
+      if (hit) {
+        if (fire) {
+          burst(p, 0xff6516, 110, 9, 0.49, 0.55);
+          burst(p, 0xffdd31, 78, 7, 0.33, 0.43);
+        } else burst(p, 0xfde1ad, 10, 3, 0.07);
+        for (const f of fighters)
+          if (
+            f !== owner &&
+            f.hp > 0 &&
+            (fire
+              ? f.p.distanceTo(p) < 4.5
+              : f.body.handle === hit.collider.parent()?.handle)
+          )
+            f.damage(fire ? 34 : 15, owner, fire ? 15 : 4);
+      }
+      scene.remove(mesh);
+      world.removeRigidBody(body);
+      shots.splice(i, 1);
+    }
+  }
+  for (let i = logs.length - 1; i >= 0; i--) {
+    const a = logs[i];
+    a.log.position.copy(a.b.translation());
+    a.log.quaternion.copy(a.b.rotation());
+    if ((a.time -= dt) < 0) {
+      world.removeRigidBody(a.b);
+      scene.remove(a.log);
+      logs.splice(i, 1);
+    }
+  }
+}
+export function resetBattle(spawns: number[][]) {
+  for (const shot of shots) {
+    scene.remove(shot.mesh);
+    world.removeRigidBody(shot.body);
+  }
+  for (const entry of logs) {
+    scene.remove(entry.log);
+    world.removeRigidBody(entry.b);
+  }
+  shots.length = logs.length = 0;
+  Object.assign(impact, { freeze: 0, shake: 0, flash: 0 });
+  for (const f of fighters) {
+    const [x, z] = spawns[f.id];
+    Object.assign(f, {
+      hp: 100,
+      chakra: 100,
+      buff: false,
+      speed: 0,
+      ground: false,
+      wall: false,
+      charge: false,
+      jumps: 0,
+      cd: { dash: 0, throw: 0, cast: 0, swap: 0 },
+      inv: 0,
+      hurt: 0,
+      action: "",
+      elapsed: 0,
+      length: 1,
+      combo: 0,
+      chain: 0,
+      queued: false,
+      fired: false,
+      last: undefined,
+    });
+    f.dir.set(0, 0, -1);
+    f.push.setScalar(0);
+    f.rig.root.visible = true;
+    f.body.setEnabled(true);
+    f.body.setTranslation(new V(x, height(x, z) + 1, z), true);
+    f.body.setLinvel(new V(), true);
+  }
+  world.step();
+}
