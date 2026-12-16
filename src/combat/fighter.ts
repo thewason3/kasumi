@@ -1,3 +1,4 @@
+import { halfSegment, radius } from "../physics/landing";
 import { sound, rush } from "../engine/sound";
 import * as T from "three";
 import R from "@dimforge/rapier3d-compat";
@@ -72,7 +73,7 @@ export class Fighter {
         .setCanSleep(false),
     );
     world.createCollider(
-      R.ColliderDesc.capsule(0.53, 0.37).setFriction(0).setMass(1),
+      R.ColliderDesc.capsule(halfSegment, radius).setFriction(0).setMass(1),
       this.body,
     );
     scene.add(this.rig.root, this.aura);
@@ -350,7 +351,7 @@ export class Fighter {
         world.intersectionWithShape(
           next,
           new T.Quaternion(),
-          new R.Capsule(0.53, 0.37),
+          new R.Capsule(halfSegment, radius),
         )
       )
         continue;

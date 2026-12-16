@@ -1,3 +1,4 @@
+import { separateLandings } from "./physics/landing";
 import { feedback, clearFeedback } from "./engine/feedback";
 import { CpuRenderer } from "./engine/cpu";
 import { batchRigs } from "./animation/rig";
@@ -370,6 +371,7 @@ function step() {
   for (const b of brains)
     if (b.f.hp)
       b.tick(time, radius, relic.visible ? relic.position : undefined);
+  separateLandings(fighters, dt);
   world.step();
   projectiles();
   for (const f of fighters)
