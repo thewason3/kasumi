@@ -140,6 +140,24 @@ let player: Fighter,
   remaining = 0,
   started = false;
 let lock: Fighter | undefined;
+let melee: Fighter | undefined;
+let buffer = 0;
+const slider = el("sensitivity") as HTMLInputElement;
+try {
+  slider.value = localStorage.getItem("kasumi.sensitivity") ?? "100";
+} catch {}
+function setGain() {
+  input.sensitivity = Number(slider.value) * 0.000042;
+  el("sensitivityValue").textContent = slider.value + "%";
+}
+slider.oninput = () => {
+  setGain();
+  try {
+    localStorage.setItem("kasumi.sensitivity", slider.value);
+  } catch {}
+};
+setGain();
+
 const shadows: T.Mesh[] = [];
 const shadowShape = new T.CircleGeometry(0.43, 18);
 const down = new V(0, -1, 0),
@@ -176,6 +194,8 @@ function pause(end = false) {
   if (!running) return;
   running = false;
   input.active = false;
+  buffer = 0;
+  melee = undefined;
   finished = end;
   input.clear();
   if (document.pointerLockElement) document.exitPointerLock();
@@ -196,7 +216,7 @@ function pause(end = false) {
       (player.buff
         ? "Has capturado el pergamino."
         : "El pergamino quedó fuera de tu alcance.")
-    : "Apunta con el ratón. Si el cursor queda libre, mantén el botón derecho para girar la cámara.";
+    : "Ajusta la sensibilidad aquí. Mueve el ratón para girar. Mantén clic izquierdo o J para encadenar golpes.";
   play.textContent = end ? "Volver a jugar  ↻" : "Continuar  →";
 }
 document.onpointerlockchange = () => {
@@ -229,7 +249,11 @@ play.onclick = () => {
   input.clear();
   el("menu").hidden = true;
   el("hud").hidden = false;
-  canvas.requestPointerLock?.()?.catch(() => {});
+  try {
+    canvas.requestPointerLock?.()?.catch(() => {});
+  } catch {
+    /* La cámara también admite el puntero libre. */
+  }
 };
 function step() {
   if (!running) return;
@@ -284,16 +308,35 @@ function step() {
     front = aim.clone().setY(0).normalize();
   if (keys.has("KeyR") || (player.hurt > 0 && keys.has("ShiftLeft")))
     player.swap(player.last?.hp ? player.last : near[0]);
-  if (keys.has("hit") || (input.down("hit") && !player.action)) {
-    const foe =
-      lock && lock.p.distanceTo(p) < 2.7
-        ? lock
-        : near.find(
-            (f) =>
-              f.p.distanceTo(p) < 2.65 &&
-              f.p.sub(p).normalize().dot(front) > 0.15,
-          );
-    player.start("strike", foe ? foe.p.sub(p) : front);
+  // El objetivo de cuerpo a cuerpo es independiente del bloqueo de cámara.
+  const inReach = (enemy: Fighter) => {
+    const delta = enemy.p.sub(p);
+    const distance = delta.length();
+    return (
+      enemy.hp > 0 &&
+      Math.abs(delta.y) < 1.25 &&
+      delta.length() <= 5 &&
+      (enemy === lock ||
+        delta.setY(0).normalize().dot(front) >
+          (distance < 1.65 ? -0.36 : 0.18)) &&
+      !blocked(p, enemy.p)
+    );
+  };
+  melee = lock && inReach(lock) ? lock : near.find(inReach);
+  if (melee && !lock && melee.p.distanceTo(p) < 3 && player.chain > 0)
+    shot.copy(melee.p.sub(origin)).normalize();
+  if (keys.has("hit") || keys.has("KeyJ")) buffer = 0.23;
+  buffer = Math.max(0, buffer - dt);
+  const attack = buffer > 0 || input.down("hit") || input.down("KeyJ");
+  if (
+    attack &&
+    !player.action &&
+    player.hurt <= 0 &&
+    !keys.has("KeyE") &&
+    !keys.has("KeyF")
+  ) {
+    player.strike(melee, front);
+    buffer = 0;
   }
   if (keys.has("KeyQ")) player.start("throw", shot);
   if (keys.has("KeyE")) player.start("cast", shot);
@@ -302,8 +345,8 @@ function step() {
     const offset = lock.p.sub(p);
     const yaw = Math.atan2(-offset.x, -offset.z),
       pitch = Math.atan2(
-        1.36 - offset.y,
-        Math.max(2, Math.hypot(offset.x, offset.z)),
+        1.02 - offset.y,
+        Math.max(3.4, Math.hypot(offset.x, offset.z)),
       );
     input.yaw +=
       Math.atan2(Math.sin(yaw - input.yaw), Math.cos(yaw - input.yaw)) * 0.23;
@@ -405,6 +448,16 @@ function hud() {
             ? arrow + "  Pergamino secreto"
             : "",
   );
+  const punching = player.action.startsWith("strike");
+  write(
+    "closeHint",
+    punching
+      ? ["", "Puño derecho", "Puño izquierdo", "Patada"][player.combo]
+      : melee
+        ? "Clic izq. · Taijutsu"
+        : "",
+  );
+  el("cross").classList.toggle("ready", !!melee);
   el("flash").style.opacity = String(outside ? 0.65 : impact.flash * 3);
   (["dash", "throw", "cast", "swap"] as const).forEach((key, i) => {
     const c = cooldowns[[1, 3, 4, 5][i]],
@@ -439,7 +492,7 @@ function draw(delta: number, alpha = 1) {
         running && !f.ground,
         f.charge,
         f.action,
-        f.elapsed / f.length,
+        f.poseTime,
         f.wall,
         f.hurt,
       );
@@ -469,7 +522,16 @@ function draw(delta: number, alpha = 1) {
   impact.shake = 0;
   impact.flash = Math.max(0, impact.flash - delta);
   if (started)
-    view.update(player.rig.root.position, input, delta, player.speed);
+    view.update(
+      player.rig.root.position,
+      input,
+      delta,
+      player.speed,
+      (!!melee &&
+        melee.p.distanceTo(player.p) < 3 &&
+        (player.chain > 0 || !!lock)) ||
+        (!!player.opponent && player.action.startsWith("strike")),
+    );
   else {
     camera.position.copy(player.p).add(new V(-2.6, 1.75, 4));
     camera.lookAt(player.p.add(new V(-2.6, 0.53, -2)));
@@ -515,6 +577,7 @@ async function init() {
   loop(step, draw, (seconds) => {
     if (!running) return;
     input.update(seconds);
+    if (input.manual) lock = undefined;
     if (!context) return;
     cost += seconds;
     if (++frames === 60) {

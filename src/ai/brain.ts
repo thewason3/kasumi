@@ -14,7 +14,9 @@ export class Brain {
   state = State.Patrol;
   think = 0;
   target?: Fighter;
-  attack = 1 + Math.random() * 2;
+  rangedDelay = 1.4 + Math.random() * 1.8;
+  punchDelay = 0.38;
+  pursuing = false;
   side = 1;
   avoid = 0;
   last = new V();
@@ -23,7 +25,8 @@ export class Brain {
     const f = this.f,
       p = f.p,
       rad = Math.hypot(p.x, p.z);
-    this.attack -= dt;
+    this.rangedDelay -= dt;
+    this.punchDelay -= dt;
     this.think -= dt;
     this.avoid -= dt;
     if (this.think <= 0) {
@@ -37,10 +40,11 @@ export class Brain {
         )
         .sort((a, b) => a.p.distanceTo(p) - b.p.distanceTo(p))[0];
       const range = this.target?.p.distanceTo(p) ?? 999;
+      this.pursuing = range < 8 || f.id % 2 === 1;
       this.state =
         rad > radius - 3
           ? State.Escape
-          : f.hurt > 0 && !f.cd.dash
+          : f.hurt > 0 && !f.cd.dash && range > 3.5
             ? State.Dodge
             : f.chakra < 20 && range > 9
               ? State.Recover
@@ -48,10 +52,7 @@ export class Brain {
                 ? State.Seek
                 : !this.target
                   ? State.Patrol
-                  : range < 2.1 ||
-                      (range < 16 &&
-                        !blocked(p, this.target.p) &&
-                        this.attack <= 0)
+                  : this.pursuing
                     ? State.Attack
                     : State.Flank;
     }
@@ -80,26 +81,36 @@ export class Brain {
         if (enemy && enemy.hp > 0) {
           const aim = enemy.p.sub(p),
             range = aim.length();
-          aim.y -= 0.26;
-          aim.normalize();
-          d.copy(aim);
-          if (this.state === State.Attack && this.attack <= 0 && range < 17) {
-            if (range < 2.25) {
-              f.start("strike", aim);
-              this.attack = 0.46 + Math.random() * 0.27;
-            } else if (!blocked(p, enemy.p)) {
-              if (!f.cd.cast && f.chakra >= 30 && Math.random() < 0.45)
-                f.start("cast", aim);
-              else f.start("throw", aim);
-              this.attack = 1.45 + Math.random();
+          d.copy(aim).setY(0).normalize();
+          const clear = !blocked(p, enemy.p);
+          if (range <= 2.65 && clear && Math.abs(aim.y) < 1.15) {
+            this.avoid = 0;
+            if (range <= 1.08) d.setScalar(0);
+            if (!f.action && f.hurt <= 0 && this.punchDelay <= 0) {
+              f.strike(enemy, d);
+              this.punchDelay =
+                f.length + (f.combo === 3 ? 0.66 : 0.09 + Math.random() * 0.11);
             }
+          } else if (
+            !this.pursuing &&
+            range > 8 &&
+            range < 17 &&
+            clear &&
+            this.rangedDelay <= 0 &&
+            !f.action &&
+            f.hurt <= 0
+          ) {
+            aim.y -= 0.26;
+            aim.normalize();
+            if (!f.cd.cast && f.chakra >= 30 && Math.random() < 0.6)
+              f.start("cast", aim);
+            else if (!f.cd.throw) f.start("throw", aim);
+            this.rangedDelay = 3.8 + Math.random();
           }
-          if (range < 1.52) d.setScalar(0);
-          else if (this.state !== State.Attack)
+          if (range > 4 && this.state !== State.Attack)
             d.addScaledVector(
-              new V(-aim.z, 0, aim.x),
-              this.side *
-                (this.state === State.Dodge ? 5 : range > 9 ? 0.34 : 0.65),
+              new V(-d.z, 0, d.x),
+              this.side * (this.state === State.Dodge ? 5 : 0.32),
             );
         } else this.think = 0;
     }
@@ -109,7 +120,9 @@ export class Brain {
       d.applyAxisAngle(new V(0, 1, 0), this.side * 1.13);
     f.move(
       d,
-      this.state === State.Escape || this.state === State.Seek,
+      this.state === State.Escape ||
+        this.state === State.Seek ||
+        (this.state === State.Attack && !!enemy && enemy.p.distanceTo(p) > 4),
       !!obstacle && f.ground,
       this.state === State.Dodge,
     );

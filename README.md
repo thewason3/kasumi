@@ -11,20 +11,20 @@ Queda en pie frente a cinco rivales. La primera contracción empieza a los 30 s.
 
 | Entrada | Acción |
 |---|---|
-| WASD, ratón | Desplazamiento y vista. Si se deniega el bloqueo del puntero, arrastra con el botón derecho |
+| WASD, ratón | Desplazamiento y vista. Ajusta la sensibilidad en el menú o en pausa. Si el navegador no captura el puntero, el ratón sigue girando la cámara |
 | Shift + dirección | Sprint. Corre de frente contra el tronco o pared para ascender mientras quede chakra |
 | Espacio dos veces, F | Salto extra, impulso en la dirección elegida |
-| Clic repetido o mantenido | Cadena de tres golpes. Acércate y mantén al rival delante |
+| Clic izquierdo o J | Mantén pulsado frente a un rival visible a 5 m o menos. El personaje acorta la distancia y encadena dos puñetazos y una patada (13, 13 y 22). Solo cuenta el contacto |
 | C mantenida | Canalización |
 | Q, E | Kunai de 15 de daño, Katon de 34 con coste de 30 |
 | C + E | Mantén C al menos 0,75 s y pulsa E con 45 de chakra para causar hasta 48 de daño |
-| T | Fijar un rival visible o volver a la cámara libre |
+| T | Fijar un rival visible. Vuelve a pulsar T o gira manualmente para soltarlo |
 | Flechas | Girar la cámara sin ratón |
 | R o Shift izquierdo al recibir daño | Sustitución, 10 s de espera |
 | Esc o P | Pausa |
 
 ## Pruebas
-Con Vite en localhost:5173, Python 3, Playwright para Python y Chromium en /usr/bin/chromium, ejecuta `npm test`. Los escenarios controlados suspenden la decisión de los bots para aislar colisiones, daño, cierre, victoria y reinicio. Las herramientas de inspección de partida solo se incluyen en desarrollo.
+Con Vite en localhost:5173, Python 3, Playwright para Python y Chromium en /usr/bin/chromium, ejecuta `npm test` y `python3 tests/melee.py`. Los escenarios controlados suspenden la decisión de los bots para aislar colisiones, daño, cierre, victoria y reinicio. Las herramientas de inspección de partida solo se incluyen en desarrollo.
 
 ## Extender
 Consulta [el documento de diseño](docs/GDD_ROADMAP.md). Para probar un modelo externo, llama a `await player.rig.replace('/avatar.glb', ['/clips.glb'])` tras crear al jugador. Usa eje Y vertical, frente +Z, mismo esqueleto y nombres idle, run, air, charge, strike1, strike2, strike3, cast y throw. No se incluyen archivos GLB.

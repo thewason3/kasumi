@@ -358,11 +358,12 @@ export class Rig {
     this.mixer?.update(dt);
     const damp = (a: number, b: number) => T.MathUtils.damp(a, b, 19, dt);
     this.phase += dt * Math.min(speed, 11) * 1.65;
-    const run = Math.min(1, speed / 6),
+    const melee = act.startsWith("strike");
+    const run = Math.min(1, speed / 6) * (melee && p > 0.05 ? 0 : 1),
       stride = Math.sin(this.phase) * run,
-      fast = speed > 8;
+      fast = speed > 8 && !melee;
     const strike = Math.sin(
-        Math.PI * T.MathUtils.clamp((p - 0.22) * 1.5, 0, 1),
+        Math.PI * T.MathUtils.clamp((p - 0.13) / 0.71, 0, 1),
       ),
       wind = Math.sin(Math.PI * Math.min(1, p * 3));
     const kick = act === "strike3",
@@ -378,13 +379,13 @@ export class Rig {
       (charge ? 0.13 : 0);
     this.body.rotation.set(
       this.lean - Math.max(0, hurt) * 2.5,
-      (act === "strike2" ? -1 : 1) * (strike * 0.94 - wind * 0.39) +
+      (act === "strike2" ? 1 : -1) * (strike * 0.38 - wind * 0.29) +
         stride * 0.17,
       stride * 0.1,
     );
     this.hips.rotation.y = damp(
       this.hips.rotation.y,
-      kick ? -strike * 1.16 : -stride * 0.15,
+      kick ? -strike * 0.35 : -stride * 0.15,
     );
     this.hips.rotation.z = damp(
       this.hips.rotation.z,
@@ -427,6 +428,25 @@ export class Rig {
             ? 1.05
             : 0.38 + Math.max(0, -stride * s) * 0.97 + (charge ? 0.72 : 0),
       );
+      if (melee) {
+        // Guardias asimétricas y extensión directa hacia el contrincante.
+        const extend = punch ? strike : 0;
+        a.rotation.order = "YXZ";
+        a.rotation.y = s * (extend * 0.16 - strike * (kick ? 0.04 : 0.17));
+        a.rotation.x = -0.28 - 1.59 * extend + 0.32 * wind;
+        a.rotation.z = s * (0.21 - 0.18 * extend);
+        e.rotation.x = -1.97 + extend * 1.9;
+        e.rotation.z = -s * 0.22 * (1 - extend);
+        if (kick && i) {
+          l.rotation.order = "YXZ";
+          l.rotation.y = 0.25 * strike;
+          l.rotation.x = -0.21 - 1.57 * strike - 0.6 * wind;
+          k.rotation.x = 0.36 + wind * 1.14 - 0.31 * strike;
+        }
+      } else {
+        a.rotation.y = 0;
+        l.rotation.y = 0;
+      }
       let lag = -0.49 + run * 0.58;
       this.tails[i].forEach((bone, j) => {
         bone.rotation.x = T.MathUtils.damp(

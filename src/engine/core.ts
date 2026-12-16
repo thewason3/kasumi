@@ -5,20 +5,27 @@ export class InputManager {
   edges = new Set<string>();
   yaw = 0;
   active = false;
-  sensitivity = 0.00245;
+  sensitivity = 0.0042;
   turnX = 0;
   turnY = 0;
+  manual = false;
+  edge = 0;
+  edgeTime = 0;
   update(dt: number) {
-    // Consumir los eventos acumulados una sola vez por fotograma.
-    const weight = 1 - Math.exp(-85 * dt);
-    this.yaw -= this.turnX * weight * this.sensitivity;
-    this.pitch = T.MathUtils.clamp(
-      this.pitch + this.turnY * weight * this.sensitivity,
-      -0.95,
-      1.18,
-    );
-    this.turnX *= 1 - weight;
-    this.turnY *= 1 - weight;
+    // Los deltas del ratón ya representan desplazamiento desde el evento anterior.
+    const dx = this.turnX * this.sensitivity,
+      dy = this.turnY * this.sensitivity * 0.8;
+    this.edgeTime -= dt;
+    if (this.edgeTime <= 0) this.edge = 0;
+    this.manual =
+      Math.abs(dx) + Math.abs(dy) > 0.023 ||
+      !!this.edge ||
+      ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].some((k) =>
+        this.down(k),
+      );
+    this.yaw -= dx + this.edge * dt * 2.9;
+    this.pitch = T.MathUtils.clamp(this.pitch + dy, -0.95, 1.18);
+    this.turnX = this.turnY = 0;
     this.yaw += (+this.down("ArrowLeft") - +this.down("ArrowRight")) * dt * 2.6;
     this.pitch = T.MathUtils.clamp(
       this.pitch + (+this.down("ArrowDown") - +this.down("ArrowUp")) * dt * 1.6,
@@ -35,17 +42,31 @@ export class InputManager {
     };
     onkeyup = (e) => this.held.delete(e.code);
     onmousemove = (e) => {
-      if (this.active && (document.pointerLockElement || e.buttons === 2)) {
-        this.turnX += T.MathUtils.clamp(e.movementX, -180, 180);
-        this.turnY += T.MathUtils.clamp(e.movementY, -160, 160);
-      }
+      if (!this.active) return;
+      this.turnX += e.movementX;
+      this.turnY += e.movementY;
+      this.edgeTime = 0.3;
+      this.edge = document.pointerLockElement
+        ? 0
+        : e.clientX <= 3
+          ? -1
+          : e.clientX >= innerWidth - 4
+            ? 1
+            : 0;
     };
+    document.addEventListener("pointerlockchange", () => {
+      this.edge = this.turnX = this.turnY = 0;
+    });
+    document.addEventListener("mouseleave", () => {
+      this.edge = 0;
+      this.held.delete("hit");
+    });
     onmouseup = (e) => {
       if (!e.button) this.held.delete("hit");
     };
     oncontextmenu = (e) => e.preventDefault();
     onmousedown = (e) => {
-      if (e.button === 0 && e.target instanceof HTMLCanvasElement) {
+      if (e.button === 0 && this.active) {
         this.edges.add("hit");
         this.held.add("hit");
       }
@@ -53,7 +74,8 @@ export class InputManager {
     onblur = () => this.clear();
   }
   clear() {
-    this.turnX = this.turnY = 0;
+    this.edge = this.turnX = this.turnY = 0;
+    this.manual = false;
     this.held.clear();
     this.edges.clear();
   }
@@ -83,14 +105,31 @@ export class CameraController {
   shake = 0;
   distance = 5.1;
   pulse = 0;
-  update(p: T.Vector3, input: InputManager, dt: number, speed = 0) {
+  shoulder = 0;
+  update(
+    p: T.Vector3,
+    input: InputManager,
+    dt: number,
+    speed = 0,
+    close = false,
+  ) {
     const dir = input.forward();
-    const aim = p.clone().add(new V(0, 1.4, 0));
+    this.shoulder = T.MathUtils.damp(this.shoulder, close ? 1 : 0, 7, dt);
+    const aim = p.clone().add(new V(0, 1.32 - this.shoulder * 0.76, 0));
+    const right = new V(Math.cos(input.yaw), 0, -Math.sin(input.yaw));
+    aim.addScaledVector(dir, this.shoulder * 0.42);
     if (this.target.distanceTo(aim) > 4) this.target.copy(aim);
     this.target.lerp(aim, 1 - Math.exp(-32 * dt));
-    const back = dir.clone().negate(),
+    const back = dir
+        .clone()
+        .negate()
+        .addScaledVector(right, this.shoulder * 0.86)
+        .normalize(),
       dist = ray(this.target, back, 5.45)?.timeOfImpact ?? 5.45;
-    const limit = Math.max(0.18, dist - 0.35);
+    const limit = Math.max(
+      0.18,
+      Math.min(dist - 0.35, 5.1 - this.shoulder * 0.7),
+    );
     this.distance = Math.min(
       limit,
       T.MathUtils.damp(this.distance, limit, 9, dt),
