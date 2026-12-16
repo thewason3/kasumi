@@ -4,7 +4,8 @@ b=w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--
 p=b.new_page(viewport={'width':960,'height':540})
 p.on('console',lambda m:print(m.type,m.text[:700],flush=True) if m.type in ['error','warning'] else None)
 p.on('pageerror',lambda e:print('ERROR',e,flush=True))
-p.goto('http://localhost:5173')
+import os
+p.goto(os.getenv('GAME_URL','http://localhost:5173'))
 p.wait_for_selector('#play:enabled',timeout=30000)
 ev=p.evaluate
 result=ev("""()=>{
@@ -34,4 +35,20 @@ assert result['kunai']==37 and result['katon']==3 and result['zone']<100
 assert 'Victoria' in result['result']
 assert ev("""()=>{document.querySelector('button').click();game.step();return game.fighters.every(f=>f.hp===100&&f.body.isEnabled())}""")
 print('Reinicio verificado')
+result=ev("""()=>{
+ const {player,brains,step,input,fighters,draw}=game
+ brains.forEach(b=>b.tick=()=>{})
+ const enemy=fighters[1]
+ const run=n=>{for(let j=0;j<n;j++)step()}
+ for(const [fighter,z] of [[player,21],[enemy,14]]){
+   fighter.body.setTranslation({x:0,y:2,z},true)
+   fighter.body.setLinvel({x:0,y:0,z:0},true)
+ }
+ run(28);draw(.08);input.edges.add('KeyT');run(15)
+ input.held.add('KeyC');run(50);input.edges.add('KeyE');step();input.clear()
+ run(36);draw(.02)
+ return [enemy.hp,document.querySelector('.target b')?.innerText,document.querySelector('.result')?.innerText]
+}""")
+print(result)
+assert result[0]==52 and result[1]=='♥ 52' and '−48' in result[2]
 b.close()

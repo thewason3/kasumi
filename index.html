@@ -222,22 +222,109 @@
         height: 13px;
         box-shadow: 0 0 3px #000;
       }
-      .enemy {
+
+      .enemy,
+      .damage,
+      .marker,
+      .result {
         position: absolute;
-        transform: translate(-50%, -100%);
-        width: 64px;
-        padding: 2px;
-        background: #162234;
+        left: 0;
+        top: 0;
+        will-change: transform;
+        pointer-events: none;
+      }
+      .enemy {
+        width: 110px;
+        background: #0e192af2;
+        border: 1px solid #ffffff65;
+        padding: 3px 5px 5px;
+        box-shadow: 0 2px 5px #09112750;
+        border-radius: 4px;
+        font: bold 12px Arial;
+      }
+      .enemy span {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 3px;
+      }
+      .enemy b {
+        font: 700 12px monospace;
+        color: #fff;
+      }
+      .enemy > div {
+        background: #732739;
+        height: 7px;
+        overflow: hidden;
+        border-radius: 1px;
       }
       .enemy i {
         display: block;
-        height: 5px;
-        background: #ff594f;
+        height: 100%;
+        background: linear-gradient(90deg, #fa3e47, #ff8961);
+        transform-origin: left;
+        transition: transform 0.13s;
+      }
+      .enemy.target {
+        border: 2px solid #ffd34f;
+        color: #ffd34f;
+      }
+      .damage {
+        font: 900 italic 26px Arial;
+        color: white;
+        text-shadow: 0 2px 3px black;
+        -webkit-text-stroke: 3px #192032;
+        paint-order: stroke fill;
+        z-index: 3;
+      }
+      .damage.heavy {
+        font-size: 36px;
+        color: #ffd04e;
+      }
+      .damage.other {
+        font-size: 18px;
+        color: #ffe3cc;
+      }
+      .marker,
+      .result {
+        left: 50%;
+        transform: translateX(-50%);
+        top: 47%;
+        font: bold 29px Arial;
+        color: #ffef9e;
+        text-shadow: 0 1px 4px black;
+      }
+      .result {
+        top: 6%;
+        font: 900 italic 15px Arial;
+        background: #111c30ee;
+        border-bottom: 2px solid #ffc451;
+        padding: 9px 18px;
+        white-space: pre;
+        border-radius: 2px;
+      }
+      #skills {
+        bottom: 2%;
+      }
+      #hint {
+        bottom: 17%;
+      }
+      @media (max-height: 690px) {
+        #skills {
+          transform: translateX(-50%) scale(0.84) skew(-6deg);
+          transform-origin: center bottom;
+        }
+      }
+      #hint:empty {
+        display: none;
       }
       #hint {
         position: absolute;
-        bottom: 19%;
-        width: 100%;
+        bottom: 18%;
+        width: auto;
+        right: 3%;
+        padding: 6px 9px;
+        background: #101c31bb;
+        border-radius: 3px;
         text-align: center;
         color: #ffe4aa;
         text-shadow: 1px 1px 4px black;
@@ -291,10 +378,15 @@
           <b>WASD</b> Mover　 <b>Shift</b> Correr y trepar　
           <b>Espacio</b> Doble salto<br /><b>F</b> Dash　 <b>Clic</b> Combo　
           <b>C</b> Chakra　 <b>Q</b> Kunai　 <b>E</b> Katon<br /><b>R</b>
-          Sustitución　 <b>Ratón</b> Cámara　 <b>Esc</b> Pausa
+          Sustitución　 <b>Ratón / ↑↓←→</b> Cámara　 <b>Esc</b> Pausa<br /><b
+            >T</b
+          >
+          Fijar o soltar rival　 <b>C + E</b> Katon potenciado
         </footer>
       </main>
-      <a href="https://github.com/thewason3/kasumi/archive/refs/heads/main.zip">Descargar proyecto ↓</a>
+      <a href="https://github.com/thewason3/kasumi/archive/refs/heads/main.zip"
+        >Descargar proyecto ↓</a
+      >
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

@@ -1,3 +1,4 @@
+import { feedback, clearFeedback } from "./engine/feedback";
 import { CpuRenderer } from "./engine/cpu";
 import { batchRigs } from "./animation/rig";
 import { unlock, sound } from "./engine/sound";
@@ -12,6 +13,7 @@ import {
   spawns,
   sun,
   height,
+  ray,
 } from "./physics/world";
 import { clock, field, toon } from "./shaders/ink";
 import { CameraController, InputManager, loop } from "./engine/core";
@@ -25,29 +27,36 @@ import {
   blocked,
   duration,
 } from "./combat/fighter";
-import { particles, burst } from "./combat/effects";
+import { particles, burst, updateWaves } from "./combat/effects";
 import { Brain } from "./ai/brain";
 const el = (id: string) => document.getElementById(id)!;
 const canvas = document.querySelector("canvas")!,
   play = document.querySelector("button")!;
-const context = canvas.getContext("webgl2", { antialias: true });
+const probe = document.createElement("canvas").getContext("webgl2");
+const debug = probe?.getExtension("WEBGL_debug_renderer_info");
+const software =
+  probe &&
+  debug &&
+  /swiftshader|llvmpipe/i.test(
+    probe.getParameter(debug.UNMASKED_RENDERER_WEBGL),
+  );
+const context = software
+  ? null
+  : canvas.getContext("webgl2", { antialias: true });
+probe?.getExtension("WEBGL_lose_context")?.loseContext();
 const renderer = context
     ? new T.WebGLRenderer({ canvas, context, antialias: true })
     : new CpuRenderer(canvas),
   input = new InputManager(),
   view = new CameraController(),
   camera = view.camera;
-const gl = context,
-  debug = gl?.getExtension("WEBGL_debug_renderer_info");
-const software =
-  gl &&
-  debug &&
-  /swiftshader|llvmpipe/i.test(gl.getParameter(debug.UNMASKED_RENDERER_WEBGL));
-if (software) sun.shadow.mapSize.set(512, 512);
+let resolution = Math.min(devicePixelRatio, 1.15),
+  cost = 0,
+  frames = 0;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
 onresize = () => {
-  renderer.setPixelRatio(Math.min(devicePixelRatio, software ? 0.55 : 1.4));
+  renderer.setPixelRatio(resolution);
   renderer.setSize(innerWidth, innerHeight);
   camera.aspect = innerWidth / innerHeight;
   camera.updateProjectionMatrix();
@@ -130,7 +139,12 @@ let player: Fighter,
   stage = 0,
   remaining = 0,
   started = false;
-const bars: HTMLElement[] = [];
+let lock: Fighter | undefined;
+const shadows: T.Mesh[] = [];
+const shadowShape = new T.CircleGeometry(0.43, 18);
+const down = new V(0, -1, 0),
+  axis = new V(0, 0, 1);
+
 const stages = [
   [30, 54],
   [22, 35],
@@ -161,6 +175,7 @@ function ring() {
 function pause(end = false) {
   if (!running) return;
   running = false;
+  input.active = false;
   finished = end;
   input.clear();
   if (document.pointerLockElement) document.exitPointerLock();
@@ -194,6 +209,9 @@ window.addEventListener("keydown", (e) => {
 play.onclick = () => {
   if (finished) {
     resetBattle(spawns);
+    lock = undefined;
+    clearFeedback();
+    updateWaves(5);
     particles(5);
     time = 0;
     owner = undefined;
@@ -207,18 +225,17 @@ play.onclick = () => {
   }
   unlock();
   sound(330, 660, 0.3);
-  started = running = true;
+  started = running = input.active = true;
   input.clear();
   el("menu").hidden = true;
   el("hud").hidden = false;
-  canvas.requestPointerLock()?.catch(() => {});
+  canvas.requestPointerLock?.()?.catch(() => {});
 };
 function step() {
   if (!running) return;
-  if (impact.freeze > 0) {
-    impact.freeze -= dt;
-    return;
-  }
+  impact.freeze = Math.max(0, impact.freeze - dt);
+  for (const f of fighters) if (f.hp) f.previous.copy(f.p);
+
   time += dt;
   ring();
   const p = player.p,
@@ -240,19 +257,63 @@ function step() {
       target = f.p;
     }
   }
+  if (keys.has("KeyT")) {
+    lock = lock
+      ? undefined
+      : near
+          .filter(
+            (f) =>
+              f.p.distanceTo(p) < 32 &&
+              !blocked(origin, f.p) &&
+              f.p.sub(p).normalize().dot(aim) > -0.05,
+          )
+          .sort(
+            (a, b) =>
+              b.p.sub(camera.position).normalize().dot(aim) -
+              a.p.sub(camera.position).normalize().dot(aim),
+          )[0];
+    if (lock) sound(550, 880, 0.12);
+  }
+  if (
+    lock &&
+    (!lock.hp || lock.p.distanceTo(p) > 36 || blocked(origin, lock.p))
+  )
+    lock = undefined;
+  if (lock) target = lock.p;
   const shot = target.sub(origin).normalize(),
     front = aim.clone().setY(0).normalize();
   if (keys.has("KeyR") || (player.hurt > 0 && keys.has("ShiftLeft")))
     player.swap(player.last?.hp ? player.last : near[0]);
-  if (keys.has("hit")) {
-    const foe = near.find(
-      (f) =>
-        f.p.distanceTo(p) < 2.65 && f.p.sub(p).normalize().dot(front) > 0.15,
-    );
+  if (keys.has("hit") || (input.down("hit") && !player.action)) {
+    const foe =
+      lock && lock.p.distanceTo(p) < 2.7
+        ? lock
+        : near.find(
+            (f) =>
+              f.p.distanceTo(p) < 2.65 &&
+              f.p.sub(p).normalize().dot(front) > 0.15,
+          );
     player.start("strike", foe ? foe.p.sub(p) : front);
   }
   if (keys.has("KeyQ")) player.start("throw", shot);
   if (keys.has("KeyE")) player.start("cast", shot);
+  if (player.action === "cast" && !player.fired && lock) player.aim.copy(shot);
+  if (lock) {
+    const offset = lock.p.sub(p);
+    const yaw = Math.atan2(-offset.x, -offset.z),
+      pitch = Math.atan2(
+        1.36 - offset.y,
+        Math.max(2, Math.hypot(offset.x, offset.z)),
+      );
+    input.yaw +=
+      Math.atan2(Math.sin(yaw - input.yaw), Math.cos(yaw - input.yaw)) * 0.23;
+    input.pitch = T.MathUtils.damp(
+      input.pitch,
+      T.MathUtils.clamp(pitch, -0.7, 0.65),
+      13,
+      dt,
+    );
+  }
   if (keys.has("KeyF") && !d.lengthSq()) player.dir.copy(front);
   player.move(
     d,
@@ -284,30 +345,43 @@ function step() {
     }
   if (!player.hp || fighters.filter((f) => f.hp).length <= 1) pause(true);
 }
+const last = new Map<string, string>();
+function write(id: string, html: string) {
+  if (last.get(id) !== html) {
+    el(id).innerHTML = html;
+    last.set(id, html);
+  }
+}
 function hud() {
   const p = player.p,
     alive = fighters.filter((f) => f.hp > 0).length;
   el("hp").style.width = player.hp + "%";
   el("ch").style.width = player.chakra + "%";
-  el("values").textContent =
-    "♥ " + Math.ceil(player.hp) + "  ◆ " + Math.floor(player.chakra);
+  write(
+    "values",
+    "♥ " + Math.ceil(player.hp) + "  ◆ " + Math.floor(player.chakra),
+  );
   const shrinking = stage % 2 === 1 || stage === 6;
-  el("stats").innerHTML =
+  write(
+    "stats",
     alive +
-    " / 6  VIVOS<br><small>" +
-    (shrinking ? "Cierre" : "Zona") +
-    " · " +
-    Math.ceil(remaining) +
-    " s</small>";
-  el("mission").innerHTML =
+      " / 6  VIVOS<br><small>" +
+      (shrinking ? "Cierre" : "Zona") +
+      " · " +
+      Math.ceil(remaining) +
+      " s</small>",
+  );
+  write(
+    "mission",
     "<small>Rango C　◆　Pergamino</small><br>" +
-    (owner
-      ? owner === player
-        ? "Capturado · Velocidad y chakra ↑"
-        : "Capturado por un rival"
-      : time < 2
-        ? "Buscando señal…"
-        : "Recógelo a " + Math.round(p.distanceTo(relic.position)) + " m");
+      (owner
+        ? owner === player
+          ? "Capturado · Velocidad y chakra ↑"
+          : "Capturado por un rival"
+        : time < 2
+          ? "Buscando señal…"
+          : "Recógelo a " + Math.round(p.distanceTo(relic.position)) + " m"),
+  );
   const outside = Math.hypot(p.x, p.z) > radius;
   const to = (outside ? new V() : relic.position.clone())
     .sub(p)
@@ -317,41 +391,31 @@ function hud() {
   const arrow = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"][
     ((Math.round((angle * 4) / Math.PI) % 8) + 8) % 8
   ];
-  el("hint").textContent = outside
-    ? arrow + "  ¡Regresa al círculo!"
-    : player.wall
-      ? "Ascenso · Chakra ↓"
-      : player.charge
-        ? "Concentrando chakra"
-        : relic.visible
-          ? arrow + "  Pergamino secreto"
-          : "";
+  write(
+    "hint",
+    outside
+      ? arrow + "  ¡Regresa al círculo!"
+      : player.wall
+        ? "Ascenso · Chakra ↓"
+        : player.charge
+          ? player.focus === 1 && player.chakra >= 45 && !player.cd.cast
+            ? "E  ·  Katon potenciado listo"
+            : "Concentrando chakra  " + Math.floor(player.focus * 100) + "%"
+          : relic.visible
+            ? arrow + "  Pergamino secreto"
+            : "",
+  );
   el("flash").style.opacity = String(outside ? 0.65 : impact.flash * 3);
   (["dash", "throw", "cast", "swap"] as const).forEach((key, i) => {
     const c = cooldowns[[1, 3, 4, 5][i]],
       v = player.cd[key],
       low = key === "cast" && player.chakra < 30;
     c.style.height = (low ? 100 : (100 * v) / duration[key]) + "%";
-    c.textContent = v ? String(Math.ceil(v)) : low ? "◆30" : "";
+    const label = v ? String(Math.ceil(v)) : low ? "◆30" : "";
+    if (c.textContent !== label) c.textContent = label;
   });
-  for (const f of fighters.slice(1)) {
-    const bar = bars[f.id],
-      point = f.p.add(new V(0, 1.62, 0)),
-      screen = point.clone().project(camera);
-    bar.hidden =
-      !f.hp ||
-      screen.z > 1 ||
-      screen.z < 0 ||
-      point.distanceTo(p) > 40 ||
-      blocked(camera.position, point);
-    if (!bar.hidden) {
-      bar.style.left = (1 + screen.x) * 50 + "%";
-      bar.style.top = (1 - screen.y) * 50 + "%";
-      bar.firstElementChild!.setAttribute("style", "width:" + f.hp + "%");
-    }
-  }
 }
-function draw(delta: number) {
+function draw(delta: number, alpha = 1) {
   if (started && !running) return;
   clock.value += delta;
   const dtAnim = impact.freeze > 0 ? 0 : delta;
@@ -359,6 +423,8 @@ function draw(delta: number) {
     if (f.hp) {
       const root = f.rig.root;
       root.position.copy(f.p);
+      if (started && root.position.distanceToSquared(f.previous) < 3)
+        root.position.lerp(f.previous, 1 - alpha);
       const angle = Math.atan2(f.dir.x, f.dir.z);
       root.rotation.y +=
         Math.atan2(
@@ -375,12 +441,25 @@ function draw(delta: number) {
         f.action,
         f.elapsed / f.length,
         f.wall,
+        f.hurt,
       );
       f.aura.visible = f.charge;
       f.aura.position.copy(f.p);
     }
+  if (!context)
+    for (const f of fighters) {
+      const shadow = shadows[f.id],
+        p = f.rig.root.position;
+      const floor = f.hp ? ray(p, down, 5) : null;
+      shadow.visible = !!floor;
+      if (!floor) continue;
+      shadow.position.copy(p).addScaledVector(down, floor.timeOfImpact - 0.054);
+      shadow.quaternion.setFromUnitVectors(axis, new V().copy(floor.normal));
+      shadow.scale.set(1, 0.67, 1);
+    }
   syncRigs();
   particles(dtAnim);
+  updateWaves(delta);
   scroll.position.y = 1.45 + 0.23 * Math.sin(time * 3);
   scroll.rotation.y = time * 2;
   if (relic.visible) burst(relic.position, 0xffd74d, 2, 0.65, 0.085, 1, 3, 0.7);
@@ -389,25 +468,37 @@ function draw(delta: number) {
   view.shake = Math.max(view.shake, impact.shake);
   impact.shake = 0;
   impact.flash = Math.max(0, impact.flash - delta);
-  if (started) view.update(player.p, input, delta);
+  if (started)
+    view.update(player.rig.root.position, input, delta, player.speed);
   else {
     camera.position.copy(player.p).add(new V(-2.6, 1.75, 4));
     camera.lookAt(player.p.add(new V(-2.6, 0.53, -2)));
   }
-  if (running) hud();
+  if (running) {
+    hud();
+    feedback(view, delta, lock);
+  }
   renderer.render(scene, camera);
 }
 async function init() {
   await createWorld();
   spawns.forEach(([x, z], id) => {
     const f = new Fighter(id, x, z);
+    if (!context) {
+      const shadow = new T.Mesh(
+        shadowShape,
+        new T.MeshBasicMaterial({
+          color: 0x172030,
+          transparent: true,
+          opacity: 0.34,
+          depthWrite: false,
+        }),
+      );
+      shadows.push(shadow);
+      scene.add(shadow);
+    }
     if (id) {
       brains.push(new Brain(f));
-      const bar = document.createElement("div");
-      bar.className = "enemy";
-      bar.innerHTML = "<i></i>";
-      el("hud").append(bar);
-      bars[id] = bar;
     } else player = f;
   });
   syncRigs = batchRigs(
@@ -421,7 +512,20 @@ async function init() {
   play.disabled = false;
   play.textContent = "Entrar al valle　→";
 
-  loop(step, draw);
+  loop(step, draw, (seconds) => {
+    if (!running) return;
+    input.update(seconds);
+    if (!context) return;
+    cost += seconds;
+    if (++frames === 60) {
+      const previous = resolution;
+      if (cost > 1.38) resolution = Math.max(0.65, resolution - 0.12);
+      if (cost < 1.07)
+        resolution = Math.min(devicePixelRatio, 1.15, resolution + 0.05);
+      frames = cost = 0;
+      if (previous !== resolution) renderer.setPixelRatio(resolution);
+    }
+  });
   if (import.meta.env.DEV)
     Object.assign(window, {
       game: {

@@ -60,7 +60,7 @@ export async function createWorld() {
     new T.Mesh(new T.SphereGeometry(230, 32, 20), field("sky")),
   );
   sun.castShadow = true;
-  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.mapSize.set(1024, 1024);
   Object.assign(sun.shadow.camera, {
     left: -32,
     right: 32,
@@ -303,7 +303,7 @@ export async function createWorld() {
         list.length,
       );
     list.forEach((v, i) => m.setMatrixAt(i, v));
-    m.receiveShadow = true;
+    m.name=type;m.receiveShadow = type!=="leaf";
     m.castShadow = type !== "leaf";
     scene.add(m);
   }

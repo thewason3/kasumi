@@ -14,9 +14,12 @@ Queda en pie frente a cinco rivales. La primera contracción empieza a los 30 s.
 | WASD, ratón | Desplazamiento y vista. Si se deniega el bloqueo del puntero, arrastra con el botón derecho |
 | Shift + dirección | Sprint. Corre de frente contra el tronco o pared para ascender mientras quede chakra |
 | Espacio dos veces, F | Salto extra, impulso en la dirección elegida |
-| Clic repetido | Cadena de tres golpes. Acércate y mantén al rival delante |
+| Clic repetido o mantenido | Cadena de tres golpes. Acércate y mantén al rival delante |
 | C mantenida | Canalización |
-| Q, E | Kunai, Katon con coste de 30 |
+| Q, E | Kunai de 15 de daño, Katon de 34 con coste de 30 |
+| C + E | Mantén C al menos 0,75 s y pulsa E con 45 de chakra para causar hasta 48 de daño |
+| T | Fijar un rival visible o volver a la cámara libre |
+| Flechas | Girar la cámara sin ratón |
 | R o Shift izquierdo al recibir daño | Sustitución, 10 s de espera |
 | Esc o P | Pausa |
 

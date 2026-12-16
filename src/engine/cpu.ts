@@ -25,6 +25,23 @@ export class CpuRenderer {
     this.pixels = new Uint32Array(this.frame.data.buffer);
     this.depth = new Float32Array(this.w * this.h);
   }
+  private projected = new WeakMap<T.BufferGeometry, Float32Array[]>();
+  private terrain = new WeakMap<T.BufferGeometry, T.BufferAttribute>();
+  private lod(g: T.BufferGeometry) {
+    let idx = this.terrain.get(g);
+    if (!idx) {
+      const tris: number[] = [];
+      for (let i = 0; i < 160; i += 2)
+        for (let j = 0; j < 160; j += 2) {
+          const a = i * 161 + j,
+            b = a + 322;
+          tris.push(a, b, a + 2, b, b + 2, a + 2);
+        }
+      idx = new T.Uint16BufferAttribute(tris, 1);
+      this.terrain.set(g, idx);
+    }
+    return idx;
+  }
   render(scene: T.Scene, camera: T.PerspectiveCamera) {
     const { w, h, pixels, depth } = this;
     depth.fill(0);
@@ -46,13 +63,22 @@ export class CpuRenderer {
       camera.matrixWorldInverse,
     );
     const frustum = new T.Frustum().setFromProjectionMatrix(vp);
-    const mat = new T.Matrix4(),
+    const inverse = new T.Matrix4(),
+      mat = new T.Matrix4(),
       clip = new T.Matrix4(),
       sphere = new T.Sphere(),
       color = new T.Color();
     const light = new T.Vector3(0.5, 0.82, 0.28),
       dir = new T.Vector3();
-    const layer: T.Mesh<T.BufferGeometry,T.Material & {color?:T.Color,isMeshBasicMaterial?:boolean,isShaderMaterial?:boolean}>[] = [];
+    const projectedPoint = new T.Vector3();
+    const layer: T.Mesh<
+      T.BufferGeometry,
+      T.Material & {
+        color?: T.Color;
+        isMeshBasicMaterial?: boolean;
+        isShaderMaterial?: boolean;
+      }
+    >[] = [];
     scene.traverseVisible((mesh) => {
       if (
         mesh instanceof T.Mesh &&
@@ -70,18 +96,22 @@ export class CpuRenderer {
       const pos = g.attributes.position,
         normal = g.attributes.normal,
         col = g.attributes.color,
-        idx = g.index;
+        idx = col && pos.count === 161 * 161 ? this.lod(g) : g.index;
       const batched = mesh instanceof T.InstancedMesh;
       if (!g.boundingSphere) g.computeBoundingSphere();
       const count = batched ? mesh.count : 1;
-      const x = new Float32Array(pos.count),
-        y = new Float32Array(pos.count),
-        z = new Float32Array(pos.count);
+      let buffers = this.projected.get(g);
+      if (!buffers) {
+        buffers = Array.from({ length: 3 }, () => new Float32Array(pos.count));
+        this.projected.set(g, buffers);
+      }
+      const [x, y, z] = buffers;
       const tint =
         m.name === "river" ? 0x36bace : m.name === "aura" ? 0x4ecbff : 0xec5ea8;
       const fade =
         m.name === "zone" ? 0.24 : m.name === "aura" ? 0.22 : m.opacity;
       for (let j = 0; j < count; j++) {
+        if (mesh.name === "leaf" && j % 3 !== 0) continue;
         if (batched) {
           mesh.getMatrixAt(j, mat);
           mat.premultiply(mesh.matrixWorld);
@@ -89,14 +119,68 @@ export class CpuRenderer {
         sphere.copy(g.boundingSphere!).applyMatrix4(mat);
         if (!frustum.intersectsSphere(sphere)) continue;
         const dist = sphere.center.distanceTo(camera.position);
-        if (dist - sphere.radius > 66 || sphere.radius / dist < 0.003) continue;
+        if (
+          dist - sphere.radius > 54 ||
+          sphere.radius / dist < 0.006 ||
+          (mesh.name === "leaf" && dist > 18)
+        )
+          continue;
         if (batched && mesh.instanceColor) mesh.getColorAt(j, color);
         else if (m.color) color.copy(m.color);
         else color.setHex(tint);
         color.convertLinearToSRGB();
-        dir.copy(light).transformDirection(new T.Matrix4().copy(mat).invert());
+        if (m.name === "embers") {
+          projectedPoint.setFromMatrixPosition(mat).applyMatrix4(vp);
+          if (projectedPoint.z > 1 || projectedPoint.z < 0) continue;
+          const cx = (1 + projectedPoint.x) * w * 0.5,
+            cy = (1 - projectedPoint.y) * h * 0.5;
+          const r = Math.min(
+            54,
+            Math.max(
+              1,
+              (h *
+                0.5 *
+                camera.projectionMatrix.elements[5] *
+                mat.elements[0]) /
+                dist,
+            ),
+          );
+          const z = 1 / dist;
+          for (
+            let y = Math.max(0, Math.ceil(cy - r));
+            y <= Math.min(h - 1, cy + r);
+            y++
+          ) {
+            for (
+              let x = Math.max(0, Math.ceil(cx - r));
+              x <= Math.min(w - 1, cx + r);
+              x++
+            ) {
+              const i = y * w + x,
+                k = 1 - ((x - cx) ** 2 + (y - cy) ** 2) / (r * r);
+              if (k <= 0 || depth[i] > z) continue;
+              const fade = 0.92 * k * k,
+                old = pixels[i],
+                f = 1 - fade;
+              const bright = Math.max(0, k - 0.82) * 3;
+              const blend = (c: number, o: number) =>
+                (c + (1 - c) * bright) * 255 * fade + o * f;
+              pixels[i] =
+                0xff000000 |
+                (blend(color.b, (old >> 16) & 255) << 16) |
+                (blend(color.g, (old >> 8) & 255) << 8) |
+                blend(color.r, old & 255);
+            }
+          }
+          continue;
+        }
+        dir.copy(light).transformDirection(inverse.copy(mat).invert());
         const e = clip.multiplyMatrices(vp, mat).elements;
-        for (let k = 0; k < pos.count; k++) {
+        for (
+          let k = 0;
+          k < pos.count;
+          k += col && pos.count === 161 * 161 ? 2 : 1
+        ) {
           const a = pos.getX(k),
             b = pos.getY(k),
             c = pos.getZ(k);
