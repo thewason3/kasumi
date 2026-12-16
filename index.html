@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <link rel="icon" href="data:," />
+    <title>Kasumi · El valle del sello</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #101a29;
+        color: #fff;
+        font:
+          600 15px Arial,
+          sans-serif;
+        overflow: hidden;
+        user-select: none;
+      }
+      canvas,
+      #hud,
+      #menu,
+      #flash {
+        position: fixed;
+        inset: 0;
+      }
+      #hud,
+      #flash {
+        pointer-events: none;
+      }
+      #flash {
+        box-shadow: inset 0 0 130px #ec3226;
+        opacity: 0;
+      }
+      #menu {
+        display: flex;
+        align-items: center;
+        background:
+          linear-gradient(90deg, #0a1525fa, #102033d4 26%, #15203620 69%),
+          linear-gradient(0deg, #12192d94, transparent 24%);
+        padding: 6vw;
+      }
+      #menu[hidden],
+      #hud[hidden] {
+        display: none;
+      }
+      main {
+        width: min(490px, 49vw);
+      }
+      small,
+      .label {
+        font: bold 12px Arial;
+        letter-spacing: 3px;
+        text-transform: uppercase;
+        color: #ffd17c;
+      }
+      h1 {
+        position: relative;
+        font: italic 1000 clamp(58px, 9vw, 150px)/0.9 Arial;
+        letter-spacing: -0.085em;
+        margin: 24px 0 11px -6px;
+        transform: skew(-4deg);
+        text-shadow: 3px 5px 0 #162232;
+      }
+      h1:before {
+        content: "";
+        position: absolute;
+        width: 0.99em;
+        height: 0.99em;
+        background: #ed4835;
+        border-radius: 50%;
+        left: 1.93em;
+        top: -0.16em;
+        z-index: -1;
+        box-shadow: 0 0 0 5px #f5564266;
+      }
+      h2 {
+        margin: 0 0 4vh;
+        font-size: clamp(14px, 1.5vw, 26px);
+        text-transform: uppercase;
+        letter-spacing: 0.22em;
+      }
+      p {
+        font: 500 clamp(15px, 1.25vw, 21px)/1.5 Arial;
+        color: #ecf3ff;
+        max-width: 375px;
+      }
+      button {
+        color: #142135;
+        background: #ffc056;
+        border: none;
+        border-left: 6px solid white;
+        padding: 17px 30px;
+        cursor: pointer;
+        transform: skew(-8deg);
+        font: 900 italic 17px Arial;
+        text-transform: uppercase;
+        letter-spacing: 1px;
+        margin: 2vh 0 3vh;
+      }
+      button:hover {
+        background: white;
+      }
+      button:disabled {
+        opacity: 0.6;
+      }
+      footer {
+        font: 14px/2 Arial;
+        color: #c2ccdc;
+      }
+      b {
+        color: white;
+      }
+      a {
+        color: #fff9;
+        position: absolute;
+        bottom: 4vh;
+        right: 4vw;
+        font: 12px Arial;
+        text-decoration: none;
+      }
+      a:hover {
+        color: white;
+      }
+      .panel {
+        background: linear-gradient(100deg, #0b182af5, #112334c9);
+        box-shadow: 0 5px 18px #07132738;
+        padding: 14px 19px;
+        border-left: 4px solid #ffbd58;
+      }
+      #life {
+        position: absolute;
+        left: 3%;
+        top: 5%;
+        width: clamp(220px, 24vw, 370px);
+        transform: skew(-5deg);
+      }
+      .bar {
+        height: 11px;
+        background: #344055;
+        margin-top: 7px;
+      }
+      .bar i {
+        display: block;
+        height: 100%;
+        background: #6ae7a0;
+        transition: width 0.15s;
+      }
+      #ch {
+        background: #46c6ff;
+      }
+      .right {
+        float: right;
+        font: bold 13px monospace;
+      }
+      #stats {
+        position: absolute;
+        right: 3%;
+        top: 5%;
+        text-align: right;
+        border-color: #fc745c;
+        font: 900 italic 20px Arial;
+      }
+      #mission {
+        position: absolute;
+        left: 3%;
+        top: calc(5% + 105px);
+        padding: 10px 16px;
+        font-size: 14px;
+      }
+      #mission small {
+        font-size: 10px;
+        line-height: 2;
+      }
+      #skills {
+        display: flex;
+        gap: 8px;
+        position: absolute;
+        bottom: 4%;
+        left: 50%;
+        transform: translateX(-50%) skew(-6deg);
+      }
+      .slot {
+        position: relative;
+        background: #102031e8;
+        width: 84px;
+        text-align: center;
+        padding: 7px 2px;
+        border-bottom: 3px solid #ffe0a2;
+        font-size: 11px;
+      }
+      .slot svg {
+        display: block;
+        width: 29px;
+        height: 29px;
+        margin: 3px auto 5px;
+        fill: #ffe6b2;
+      }
+      .slot strong {
+        color: #ffd489;
+        font: bold 12px monospace;
+      }
+      .cd {
+        position: absolute;
+        inset: auto 0 0;
+        background: #182940ce;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        font-size: 16px;
+      }
+      #cross {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        transform: translate(-50%, -50%);
+        border: 2px solid white;
+        border-radius: 100%;
+        width: 13px;
+        height: 13px;
+        box-shadow: 0 0 3px #000;
+      }
+      .enemy {
+        position: absolute;
+        transform: translate(-50%, -100%);
+        width: 64px;
+        padding: 2px;
+        background: #162234;
+      }
+      .enemy i {
+        display: block;
+        height: 5px;
+        background: #ff594f;
+      }
+      #hint {
+        position: absolute;
+        bottom: 19%;
+        width: 100%;
+        text-align: center;
+        color: #ffe4aa;
+        text-shadow: 1px 1px 4px black;
+        font-weight: bold;
+      }
+      @media (max-height: 600px) {
+        h1 {
+          font-size: 65px;
+          margin-top: 10px;
+        }
+        footer {
+          font-size: 12px;
+        }
+        h2,
+        p {
+          margin: 8px 0;
+        }
+        button {
+          margin: 6px 0;
+          padding: 12px;
+        }
+      }
+    </style>
+    <script type="module" crossorigin src="./assets/index-CwCGY3hH.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/graphics-BUqBhFjx.js">
+    <link rel="modulepreload" crossorigin href="./assets/physics-CKC5f6tm.js">
+  </head>
+  <body>
+    <canvas></canvas>
+    <div id="flash"></div>
+    <div id="hud" hidden>
+      <div id="life" class="panel">
+        <span class="right" id="values"></span><small>Kasumi</small>
+        <div class="bar"><i id="hp"></i></div>
+        <div class="bar"><i id="ch"></i></div>
+      </div>
+      <div id="stats" class="panel"></div>
+      <div class="panel" id="mission"></div>
+      <div id="cross"></div>
+      <div id="skills"></div>
+      <div id="hint"></div>
+    </div>
+    <div id="menu">
+      <main>
+        <small id="mode">Battle Royale　 /　 1 vs. 5</small>
+        <h1>KASUMI</h1>
+        <h2 id="title">El valle del sello</h2>
+        <p id="story">
+          Sobrevive al cierre de la barrera. Busca el pergamino dorado para
+          ganar velocidad y recuperar chakra más rápido.
+        </p>
+        <button id="play" disabled>Preparando valle…</button>
+        <footer>
+          <b>WASD</b> Mover　 <b>Shift</b> Correr y trepar　
+          <b>Espacio</b> Doble salto<br /><b>F</b> Dash　 <b>Clic</b> Combo　
+          <b>C</b> Chakra　 <b>Q</b> Kunai　 <b>E</b> Katon<br /><b>R</b>
+          Sustitución　 <b>Ratón</b> Cámara　 <b>Esc</b> Pausa
+        </footer>
+      </main>
+      <a href="https://github.com/thewason3/kasumi/archive/refs/heads/main.zip">Descargar proyecto ↓</a>
+    </div>
+  </body>
+</html>
