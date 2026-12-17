@@ -43,7 +43,7 @@ with sync_playwright() as w:
  i.edges.add('KeyM');step();i.edges.add('KeyN');step();draw(.03)
  const plan=!document.querySelector('#plan').hidden&&document.querySelector('#mission').textContent.includes("Consejo")
  i.edges.add('KeyM');step()
- for(const [x,z] of [[0,40],[3,27],[0,0],[0,-16],[0,-3],[-9,-3],[-9,0],[-27,0],[-27,-7],[-27,0],[9,0],[9,-3],[0,0],[0,9]])walk(x,z)
+ for(const [x,z] of [[0,40],[3,27],[-3,27],[0,0],[0,-16],[0,-3],[-9,-3],[-9,0],[-27,0],[-27,-7],[-27,0],[9,0],[9,-3],[0,0],[0,9]])walk(x,z)
  i.yaw=-Math.PI/2;i.held.add('ShiftLeft');i.held.add('KeyW')
  let climb=false
  for(let j=0;j<160;j++){step();climb||=f.wall;if(f.p.x>8.5)break}
@@ -53,7 +53,7 @@ with sync_playwright() as w:
  return {plan,roof,climb,end:f.p.toArray(),hp:f.hp,count:fighters.filter(f=>f.hp).length,stats:document.querySelector('#stats').textContent}
  }""")
         print(result, flush=True)
-        assert result["plan"] and "7 / 7" in result["stats"] and result["count"] == 1
+        assert result["plan"] and "8 / 8" in result["stats"] and result["count"] == 1
         assert (
             result["climb"]
             and result["roof"][1] > 6

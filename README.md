@@ -3,7 +3,7 @@
 
 Juego local para un jugador con teclado y ratón. Si WebGL 2 no está disponible se activa el renderizado por CPU. Usa un navegador de escritorio con aceleración gráfica. Personajes, escenarios y sonidos generados por código. No requiere servicios de terceros durante la partida.
 
-## Versión 2.4 · Aldea Kasumi
+## Versión 2.5 · Aldea viva
 
 [Exploración libre](https://thewason3.github.io/kasumi/?map=aldea) · [Combate urbano](https://thewason3.github.io/kasumi/?modo=combate) · [Combate en el valle](https://thewason3.github.io/kasumi/?map=valle)
 
@@ -13,9 +13,28 @@ Elige un ninja y pulsa **Explorar aldea**. Usa **M** para abrir el mapa y **N** 
 
 ![Calle del mercado en partida](docs/mercado.jpg)
 
+### Vivir en Kasumi
+
+Seis vecinos hacen recorridos con paradas. Habla con ellos mediante **H**. En las entradas marcadas pulsa **B** para entrar y vuelve a pulsar **B** para salir. Dentro usa **H** para interactuar.
+
+| Lugar | Actividad |
+|---|---|
+| Mercado · Ramen | Recupera chakra y mejora su regeneración durante 60 segundos |
+| Armería | Equipa kunais con la mitad del tiempo de recarga |
+| Hospital | Recupera vida, chakra y disponibilidad de técnicas |
+| Academia | Completa la secuencia **J**, **K**, **Q** siguiendo las indicaciones |
+
+![Restaurante del mercado](docs/ramen.jpg)
+
+Al salir de la academia después de la práctica, camina unos metros para que Aya y dos aprendices se incorporen a la patrulla. Siguen tu recorrido a pie, se apartan de la cámara y se reagrupan al volver de los tejados. Son acompañantes de exploración. Los dos modos de combate siguen siendo individuales.
+
+[Armería](docs/armeria.jpg) · [Academia](docs/academia.jpg) · [Hospital](docs/hospital.jpg)
+
+El mobiliario y los locales son originales. Los habitantes reutilizan los modelos de Kasumi con otras paletas. Para regenerar el [ciclo de paseo](art/Paseo.blend) ejecuta `blender -b art/Kasumi.blend -P art/walk.py`. Comprueba las cuatro visitas y la patrulla con `python tests/life.py` en el servidor local de Vite.
+
 ### Preparación del modo historia
 
-Los siete destinos tienen identificadores y coordenadas de entrada en [village.ts](src/physics/village.ts). Para registrar una visita se requiere una distancia horizontal menor de 2,8 m y una altura del centro del jugador inferior a 3 m. Son exteriores explorables. Quedan pendientes los interiores, los encargos, los diálogos y el progreso narrativo.
+Los ocho destinos tienen identificadores y coordenadas de entrada en [village.ts](src/physics/village.ts). Para registrar una visita se requiere una distancia horizontal menor de 2,8 m y una altura del centro del jugador inferior a 3 m. Las visitas, mejoras y el equipo duran una sesión de exploración. Los encargos narrativos y el guardado quedan para próximas fases.
 
 [Escena editable de Blender](art/Aldea.blend) · [Modelo web](public/models/aldea.glb)
 

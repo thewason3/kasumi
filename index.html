@@ -684,6 +684,49 @@
       #plan b {
         color: #ffce79;
       }
+
+      #talk,
+      .door,
+      #perks {
+        position: absolute;
+        font: bold 14px/1.6 Arial;
+        color: #fff4d4;
+        background: #0b1a2aeb;
+        padding: 6px 14px;
+        border-radius: 4px;
+        pointer-events: none;
+        text-align: center;
+      }
+      #talk {
+        left: 50%;
+        transform: translateX(-50%);
+        bottom: 21%;
+        border-bottom: 2px solid #ffc461;
+        z-index: 2;
+      }
+      #perks {
+        top: calc(5% + 84px);
+        right: 3%;
+        font-size: 12px;
+        color: #86f2da;
+      }
+      #talk:empty,
+      #perks:empty,
+      .door[hidden] {
+        display: none;
+      }
+      .door {
+        transform: translate(-50%, -100%);
+        color: #ffc86a;
+        font-size: 12px;
+        border-top: 2px solid #ffc86a;
+      }
+      #mission {
+        max-width: min(250px, 30vw);
+      }
+      #plan p {
+        margin: 0.75em 0;
+      }
     </style>
   </head>
   <body>
@@ -703,10 +746,12 @@
       <div id="skills"></div>
       <div hidden id="plan"></div>
       <div id="hint"></div>
+      <div id="talk"></div>
+      <div id="perks"></div>
     </div>
     <div id="menu">
       <main>
-        <small id="mode">KASUMI　 /　 2.4</small>
+        <small id="mode">KASUMI　 /　 2.5</small>
         <h1>KASUMI</h1>
         <h2 id="title">Preparando escenario</h2>
         <p id="story">Elige a tu ninja y pulsa 1 o 2 para lanzar su técnica.</p>

@@ -427,6 +427,10 @@ for s in [-1, 1]:
         loft(x - s * 0.63, 3.1, z, 0.4, 0.66, 0.4, "ffce7d", n=8)
         loft(x - s * 0.63, 3, z, 0.43, 0.11, 0.43, ink)
     finish("Faroles")
+import runpy
+
+runpy.run_path(str(root / "art/life.py"), init_globals=globals())
+
 from mathutils import Vector
 
 for area in bpy.context.screen.areas:

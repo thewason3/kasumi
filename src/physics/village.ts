@@ -13,20 +13,29 @@ export const places = [
   { id: "academia", name: "Academia", x: -9, z: -3 },
   { id: "dojo", name: "Campo de práctica", x: -27, z: -7 },
   { id: "hospital", name: "Hospital", x: 9, z: -3 },
-  { id: "mercado", name: "Mercado", x: 3, z: 27 },
+  { id: "mercado", name: "Mercado · Ramen", x: 3, z: 27 },
+  { id: "armas", name: "Armería", x: -3, z: 27 },
   { id: "puerta", name: "Puerta sur", x: 0, z: 40 },
 ];
 let destination = 0;
+const sections = new Map<T.Object3D, number>();
+export function showRoom(room: number) {
+  plan.hidden = true;
+  sections.forEach((id, mesh) => (mesh.visible = room === id));
+}
 const visited = new Set<string>();
 const plan = document.getElementById("plan")!;
 export async function loadVillage(scene: T.Scene, world: R.World) {
   const model = await new GLTFLoader().loadAsync(
-    import.meta.env.BASE_URL + "models/aldea.glb?v=2.4",
+    import.meta.env.BASE_URL + "models/aldea.glb?v=2.5",
   );
   const material = new T.MeshLambertMaterial({ vertexColors: true });
   let footprints = "";
   model.scene.traverse((node) => {
     if (node instanceof T.Mesh) {
+      const local = node.name.match(/^Local(\d+)/);
+      sections.set(node, local ? Number(local[1]) : -1);
+      node.visible = !local;
       node.material = material;
       node.castShadow = !node.name.startsWith("Plaza");
       node.receiveShadow = true;
@@ -38,7 +47,7 @@ export async function loadVillage(scene: T.Scene, world: R.World) {
           ? R.ColliderDesc.cylinder(h / 2, w / 2)
           : R.ColliderDesc.cuboid(w / 2, h / 2, d / 2);
       world.createCollider(shape.setTranslation(x, y, z).setFriction(0));
-      if (y - h / 2 < 0.1 && w >= 1)
+      if (Math.abs(y - h / 2) < 0.1 && w >= 1)
         footprints +=
           d === 0
             ? `<circle cx="${x}" cy="${z}" r="${w / 2}"/>`

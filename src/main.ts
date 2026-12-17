@@ -1,4 +1,6 @@
-import { village, exploring, navigate, exploreHud } from "./physics/village";
+import { VillageLife, walking } from "./physics/life";
+let life: VillageLife | undefined;
+import { village, exploring } from "./physics/village";
 import { ninjas } from "./combat/ninjas";
 import { clash, release, clearElements, arts } from "./combat/elements";
 import { Avatar, roster } from "./animation/avatar";
@@ -463,11 +465,12 @@ function step() {
 
   time += dt;
   ring();
+  if (life?.tick(player, input, view, dt)) return;
   const p = player.p,
     keys = input.edges,
     d = input.move(),
     aim = input.forward();
-  if (exploring) navigate(keys);
+
   const near = fighters
     .slice(1)
     .filter((f) => f.hp > 0)
@@ -660,7 +663,7 @@ function write(id: string, html: string) {
     last.set(id, html);
   }
 }
-function hud() {
+function hud(dt: number) {
   const p = player.p,
     alive = fighters.filter((f) => f.hp > 0).length;
   el("hp").style.width = player.hp + "%";
@@ -671,7 +674,7 @@ function hud() {
   );
   const art = arts[player.element];
   const shrinking = stage % 2 === 1 || stage === 6;
-  if (exploring) exploreHud(p, input.yaw, write);
+  if (life) life.render(p, camera, dt, input.yaw, write);
   else {
     write(
       "stats",
@@ -915,19 +918,20 @@ function draw(delta: number, alpha = 1) {
     );
   }
   if (running) {
-    hud();
+    hud(dtAnim);
     feedback(view, delta, lock);
   }
   clearCanopy(player.p, camera.position);
   renderer.render(scene, camera);
 }
 async function init() {
-  const [, data] = await Promise.all([
+  const [, data, walk] = await Promise.all([
     createWorld(),
     roster().catch((err) => {
       console.warn("Usando el modelo de reserva", err);
       return null;
     }),
+    exploring ? walking().catch(() => undefined) : undefined,
   ]);
   spawns.forEach(([x, z], id) => {
     const f = new Fighter(id, x, z);
@@ -949,6 +953,7 @@ async function init() {
       brains.push(new Brain(f));
     } else player = f;
   });
+  if (exploring) life = new VillageLife(scene, data, !!context, walk);
   setupArts();
   syncRigs = batchRigs(
     scene,
@@ -958,13 +963,13 @@ async function init() {
   ring();
   draw(0.016);
   el("mode").textContent =
-    (exploring ? "Exploración libre" : "Battle Royale · 1 vs. 5") +
+    (exploring ? "Aldea viva" : "Battle Royale · 1 vs. 5") +
     (context ? "" : " · Modo compatible") +
-    " · 2.4";
+    " · 2.5";
   if (village) el("title").textContent = "Aldea Kasumi";
   if (exploring)
     el("story").textContent =
-      "Recorre los tejados. M abre el mapa y N cambia el destino.";
+      "B · Entrar o salir　H · Hablar o usar　M · Mapa　N · Destino";
   el("routes").innerHTML =
     (exploring ? "" : '<a href="?map=aldea">Explorar aldea</a>') +
     (exploring || !village
@@ -1004,6 +1009,7 @@ async function init() {
   if (import.meta.env.DEV)
     Object.assign(window, {
       game: {
+        life,
         spell: { clash, release, clearElements, arts },
         ray,
         V,

@@ -31,12 +31,18 @@ const fabric = new T.MeshToonMaterial({
   vertexColors: true,
   side: T.DoubleSide,
 });
-function paint(mesh: T.SkinnedMesh, id: number) {
+function paint(mesh: T.SkinnedMesh, id: number, dye?: number) {
   const g = mesh.geometry.clone();
   const col = g.getAttribute("color");
   const rgb = new T.Color(),
     old = base.map((n) => new T.Color(n)),
     palette = colors[id].map((n) => new T.Color(n));
+  if (dye) {
+    palette[0].lerp(new T.Color(dye), 0.84);
+    palette[1].lerp(new T.Color(dye).multiplyScalar(0.48), 0.84);
+    palette[3].lerp(new T.Color(0x3d3931), 0.58);
+    palette[4].lerp(new T.Color(0xffdfa1), 0.52);
+  }
   for (let i = 0; i < col.count; i++) {
     rgb.fromBufferAttribute(col, i);
     const j = old.findIndex(
@@ -61,7 +67,7 @@ export class Avatar {
   current?: T.AnimationAction;
   airborne = false;
   landing = 0;
-  constructor(data: GLTF, id: number) {
+  constructor(data: GLTF, id: number, dye?: number) {
     this.scene = clone(data.scene);
     this.scene.position.y = -0.89;
     const { width, height } = ninjas[id];
@@ -75,7 +81,7 @@ export class Avatar {
         mesh.removeFromParent();
         continue;
       }
-      paint(mesh, id);
+      paint(mesh, id, dye);
     }
     this.mixer = new T.AnimationMixer(this.scene);
     for (const clip of data.animations) {
@@ -113,7 +119,8 @@ export class Avatar {
       else if (charge) name = "charge";
       else if (this.landing > 0 && speed < 1) name = "land";
       else if (speed > 8) name = "sprint";
-      else if (speed > 1) name = "run";
+      else if (speed > 1)
+        name = speed < 2.6 && this.clips.has("walk") ? "walk" : "run";
       else name = guard ? "guard" : "idle";
     }
     const next = this.clips.get(name)!;
