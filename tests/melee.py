@@ -54,7 +54,7 @@ with sync_playwright() as w:
     page.reload()
     page.wait_for_selector('#play:enabled')
     counts=run("""()=>{
-      document.querySelector('button').click()
+      document.querySelector('#play').click()
       const {fighters,step}=game
       const count={golpes:0,kunai:0,katon:0}
       for(const f of fighters){

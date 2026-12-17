@@ -1,3 +1,4 @@
+import { arts } from "../combat/elements";
 import { Fighter, fighters, dt, blocked } from "../combat/fighter";
 import { V, ray } from "../physics/world";
 import type { Vector3 } from "three";
@@ -102,7 +103,11 @@ export class Brain {
           ) {
             aim.y -= 0.26;
             aim.normalize();
-            if (!f.cd.cast && f.chakra >= 30 && Math.random() < 0.6)
+            if (
+              !f.cd.cast &&
+              f.chakra >= arts[f.element].cost &&
+              Math.random() < 0.6
+            )
               f.start("cast", aim);
             else if (!f.cd.throw) f.start("throw", aim);
             this.rangedDelay = 3.8 + Math.random();

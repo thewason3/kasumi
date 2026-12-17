@@ -3,7 +3,21 @@
 
 Juego local para un jugador con teclado y ratón. Si WebGL 2 no está disponible se activa el renderizado por CPU. Usa un navegador de escritorio con aceleración gráfica. Personajes, escenarios y sonidos generados por código. No requiere servicios de terceros durante la partida.
 
-## Versión 2.0.1 · Cámara y taijutsu
+## Versión 2.1 · Cinco elementos
+
+Elige el elemento inicial en el menú. Durante el combate, gira la rueda para cambiar de técnica y pulsa E o el botón central para lanzarla. Las teclas 1 a 5 seleccionan y lanzan en una pulsación. También puedes pulsar Tab y hacer clic en la barra lateral. Las cinco técnicas comparten recarga, determinada por la última que lanzaste.
+
+| Tecla | Técnica | Efecto | Chakra | Recarga | Daño normal / potenciado |
+|---|---|---|---:|---:|---:|
+| 1 | Katon · Fuego | Explosión y brasas visuales | 30 | 4 s | 34 / 48 |
+| 2 | Fuuton · Viento | Empuje y elevación | 20 | 2,6 s | 20 / 30 |
+| 3 | Raiton · Rayo | Paraliza durante 0,51 o 0,74 s. Rompe muros de tierra y alcanza más lejos en el agua | 28 | 3,6 s | 26 / 38 |
+| 4 | Doton · Tierra | Levanta un muro durante 4 o 6 s si hay espacio | 25 | 5 s | 18 / 28 |
+| 5 | Suiton · Agua | Ola rasante que empuja y apaga las brasas | 24 | 3,2 s | 24 / 36 |
+
+En los choques entre técnicas, el fuego supera al viento, el viento al rayo, el rayo a la tierra, la tierra al agua y el agua al fuego. La ventaja del 15 % solo afecta al choque. Una técnica potenciada tiene un 25 % más de fuerza de choque. En empate, ambas desaparecen.
+
+## Cámara y taijutsu
 
 La cámara conserva la dirección del ratón durante el acercamiento. La tecla T activa el seguimiento del rival, con margen para desplazamientos cortos. En el primer golpe el personaje puede dar un paso lateral si hay suelo y espacio. El juego reduce la resolución interna cuando los fotogramas tardan demasiado, también en modo compatible.
 
@@ -28,7 +42,7 @@ Queda en pie frente a cinco rivales. La primera contracción empieza a los 30 s.
 | Entrada | Acción |
 |---|---|
 | WASD, ratón | Desplazamiento y vista. Ajusta la sensibilidad en el menú o en pausa. Si el navegador no captura el puntero, el ratón sigue girando la cámara |
-| Clic central o E | Lanza Katon en movimiento. Puedes corregir la mira hasta que salga. Respeta el coste de chakra y la recarga |
+| Clic central o E | Lanza la técnica elegida en movimiento. Puedes corregir la mira hasta que salga. Respeta el coste de chakra y la recarga |
 | Tab y clic en un icono | Libera el cursor para activar la técnica y vuelve a la cámara al elegir. El icono de chakra canaliza durante 1,5 s. Tab cancela la selección |
 | Mantener V + WASD | Gira la vista sin desviar la marcha mientras mantienes V |
 | X | Avanza en línea recta sin necesidad de mantener teclas. Pulsa X otra vez o una dirección para cancelar |
@@ -38,15 +52,15 @@ Queda en pie frente a cinco rivales. La primera contracción empieza a los 30 s.
 | Clic derecho o G | Mantén la guardia para reducir el daño frontal de taijutsu a cerca del 20 %. Si bloqueas en los 150 ms previos al contacto, anulas el golpe e inicias una respuesta automática. La ventana se puede activar cada 0,6 s |
 | A o D + F | Esquiva lateral. Puede interrumpir tu propio combo y comparte la recarga del impulso |
 | C mantenida | Canalización |
-| Q, E | Kunai de 15 de daño, Katon de 34 con coste de 30 |
-| C + E | Mantén C al menos 0,75 s y pulsa E con 45 de chakra para causar hasta 48 de daño |
+| Q | Kunai de 15 de daño |
+| C + E | Mantén C al menos 0,75 s y pulsa E para potenciar la técnica si tienes 15 puntos extra de chakra |
 | T | Fijar un rival visible. Vuelve a pulsar T o gira manualmente para soltarlo |
 | Flechas | Girar la cámara sin ratón |
 | R o Shift izquierdo al recibir daño | Sustitución, 10 s de espera |
 | Esc o P | Pausa |
 
 ## Pruebas
-Con Vite en localhost:5173, Python 3, Playwright para Python y Chromium en /usr/bin/chromium, ejecuta `npm test`, `python3 tests/melee.py`, `python3 tests/landing.py`, `python3 tests/animation.py`, `python3 tests/combat.py` y `python3 tests/mouse.py`. Los escenarios controlados suspenden la decisión de los bots para aislar colisiones, daño, cierre, victoria y reinicio. Las herramientas de inspección de partida solo se incluyen en desarrollo.
+Con Vite en localhost:5173, Python 3, Playwright para Python y Chromium en /usr/bin/chromium, ejecuta `npm test`, `python3 tests/melee.py`, `python3 tests/landing.py`, `python3 tests/animation.py`, `python3 tests/combat.py`, `python3 tests/mouse.py` y `python3 tests/elements.py`. Los escenarios controlados suspenden la decisión de los bots para aislar colisiones, daño, cierre, victoria y reinicio. Las herramientas de inspección de partida solo se incluyen en desarrollo.
 
 ## Extender
 Consulta [el documento de diseño](docs/GDD_ROADMAP.md). Para probar un modelo externo, llama a `await player.rig.replace('/avatar.glb', ['/clips.glb'])` tras crear al jugador. Usa eje Y vertical, frente +Z, mismo esqueleto y nombres idle, run, air, charge, strike1, strike2, strike3, cast y throw.

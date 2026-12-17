@@ -4,7 +4,8 @@ import * as T from "three";
 import R from "@dimforge/rapier3d-compat";
 import { world, scene, V, ray, height } from "../physics/world";
 import { Rig } from "../animation/rig";
-import { burst, ripple, ember } from "./effects";
+import { arts, clearElements, release, updateElements } from "./elements";
+import { burst, ripple } from "./effects";
 import { field, toon } from "../shaders/ink";
 export const fighters: Fighter[] = [];
 export const dt = 1 / 60;
@@ -38,6 +39,9 @@ export class Fighter {
   wall = false;
   charge = false;
   focus = 0;
+  element = 0;
+  casting = 0;
+  castCooldown = 4;
   empowered = false;
   previous = new V();
   dir = new V(0, 0, -1);
@@ -76,6 +80,7 @@ export class Fighter {
     x: number,
     z: number,
   ) {
+    this.element = id % 5;
     this.rig = new Rig(
       [0xf33228, 0x8c55fb, 0xffae1a, 0x15ddc1, 0xe74794, 0x79cc36][id],
       id,
@@ -300,15 +305,22 @@ export class Fighter {
       this.length = this.approach + moves[this.combo - 1].time;
       this.action = kind + this.combo;
     } else {
-      if (this.cd[kind] || (kind === "cast" && this.chakra < 30)) return;
+      if (
+        this.cd[kind] ||
+        (kind === "cast" && this.chakra < arts[this.element].cost)
+      )
+        return;
       if (kind === "cast") {
-        this.empowered = this.focus === 1 && this.chakra >= 45;
-        this.chakra -= this.empowered ? 45 : 30;
+        this.casting = this.element;
+        const art = arts[this.casting];
+        this.empowered = this.focus === 1 && this.chakra >= art.cost + 15;
+        this.chakra -= art.cost + (this.empowered ? 15 : 0);
+        this.castCooldown = art.cd;
         if (!this.id) sound(90, 370, 0.36, 0.11, "triangle");
       }
-      this.cd[kind] = duration[kind];
+      this.cd[kind] = kind === "cast" ? this.castCooldown : duration[kind];
       this.action = kind;
-      this.length = kind === "cast" ? 0.65 : 0.34;
+      this.length = kind === "cast" ? arts[this.casting].time : 0.34;
     }
     this.aim.copy(aim).normalize();
     this.dir.copy(aim).setY(0).normalize();
@@ -322,7 +334,7 @@ export class Fighter {
       const hand = this.p
         .addScaledVector(this.dir, 0.62)
         .addScaledVector(up, 0.37);
-      burst(hand, 0xff9e19, 5, 1, 0.125, 0.16, 1, 0.23);
+      burst(hand, arts[this.casting].color, 5, 1, 0.125, 0.16, 1, 0.23);
     }
     if (this.action.startsWith("strike")) {
       const kick = this.combo === 3 || this.combo === 6;
@@ -393,7 +405,8 @@ export class Fighter {
       this.elapsed >= this.length * (this.action === "cast" ? 0.58 : 0.37)
     ) {
       this.fired = true;
-      shoot(this, this.action === "cast");
+      if (this.action === "cast") release(this);
+      else shoot(this);
     }
     if (this.elapsed >= this.length) {
       this.action = "";
@@ -535,63 +548,42 @@ const shots: {
   owner: Fighter;
   body: R.RigidBody;
   mesh: T.Mesh;
-  fire: boolean;
-  enhanced: boolean;
   time: number;
 }[] = [];
-const ball = new T.IcosahedronGeometry(0.48, 2),
-  blade = new T.OctahedronGeometry(0.125),
-  hot = new T.MeshBasicMaterial({ color: 0xffeb75 });
-function shoot(owner: Fighter, fire: boolean) {
-  if (!owner.id)
-    sound(
-      fire ? 170 : 960,
-      fire ? 35 : 230,
-      fire ? 0.5 : 0.15,
-      0.075,
-      "triangle",
-    );
+const blade = new T.OctahedronGeometry(0.125);
+function shoot(owner: Fighter) {
+  if (!owner.id) sound(960, 230, 0.15, 0.075, "triangle");
   const dir = owner.aim,
     p = owner.p.addScaledVector(up, 0.31).addScaledVector(dir, 1);
-  const mesh = new T.Mesh(fire ? ball : blade, fire ? hot : toon(0x292642));
-  const enhanced = fire && owner.empowered;
-  if (fire) {
-    mesh.scale.setScalar(enhanced ? 1.78 : 1.19);
-    ripple(p, 0xffae21, enhanced ? 2.9 : 1.65, 0.32);
-    if (!owner.id) rush(1900, 0.49, 0.31);
-  } else {
-    mesh.scale.z = 3;
-    mesh.quaternion.setFromUnitVectors(new V(0, 0, 1), dir);
-  }
+  const mesh = new T.Mesh(blade, toon(0x292642));
+  mesh.scale.z = 3;
+  mesh.quaternion.setFromUnitVectors(new V(0, 0, 1), dir);
   scene.add(mesh);
   mesh.position.copy(p);
-  const vel = dir.clone().multiplyScalar(fire ? 23 : 38);
-  if (!fire) vel.y += 2.4;
+  const vel = dir.clone().multiplyScalar(38);
+  vel.y += 2.4;
   const body = world.createRigidBody(
     R.RigidBodyDesc.dynamic()
       .setTranslation(p.x, p.y, p.z)
       .setLinvel(vel.x, vel.y, vel.z)
-      .setGravityScale(fire ? 0 : 0.43)
+      .setGravityScale(0.43)
       .setCcdEnabled(true),
   );
-  world.createCollider(
-    R.ColliderDesc.ball(fire ? 0.42 : 0.11).setSensor(true),
-    body,
-  );
-  shots.push({ owner, body, mesh, fire, enhanced, time: 2.6 });
+  world.createCollider(R.ColliderDesc.ball(0.11).setSensor(true), body);
+  shots.push({ owner, body, mesh, time: 2.6 });
 }
 export function projectiles() {
-  ember.intensity *= 0.87;
+  updateElements(dt, fighters, impact);
   for (let i = shots.length - 1; i >= 0; i--) {
     const s = shots[i],
-      { owner, body, mesh, fire } = s,
+      { owner, body, mesh } = s,
       p = new V().copy(body.translation()),
       travel = p.clone().sub(mesh.position);
     const hit = world.castShape(
       mesh.position,
       new T.Quaternion(),
       travel,
-      new R.Ball(fire ? 0.42 : 0.11),
+      new R.Ball(0.11),
       0,
       1,
       true,
@@ -601,59 +593,17 @@ export function projectiles() {
       owner.body,
     );
     mesh.position.copy(p);
-    if (fire) {
-      ember.position.copy(p);
-      ember.intensity = Math.max(ember.intensity, s.enhanced ? 65 : 36);
-      burst(
-        p,
-        0xff9a0b,
-        8,
-        1.4,
-        s.enhanced ? 0.36 : 0.24,
-        0.17,
-        0.25,
-        s.enhanced ? 0.94 : 0.64,
-      );
-    }
-    burst(
-      p,
-      fire ? 0xff4c0b : 0xdffaff,
-      fire ? 12 : 2,
-      1,
-      fire ? 0.23 : 0.05,
-      0.26,
-      1,
-      fire ? 0.55 : 0.08,
-    );
+    burst(p, 0xdffaff, 2, 1, 0.05, 0.26, 1, 0.08);
     if (hit || (s.time -= dt) < 0) {
       if (hit) {
-        if (fire) {
-          ember.position.copy(p);
-          ember.intensity = 175;
-          ripple(p, 0xffcf66, s.enhanced ? 5.5 : 4.5, 0.44);
-          ripple(p, 0xff762b, 3.3, 0.54, undefined, 1.23);
-          if (fighters[0].p.distanceTo(p) < 23) {
-            rush(1200, 0.68, 0.5);
-            sound(115, 29, 0.57, 0.25);
-            impact.shake = 0.066;
-          }
-          burst(p, 0xff6516, 110, 9, 0.49, 0.55);
-          burst(p, 0xffdd31, 78, 7, 0.33, 0.43);
-        } else burst(p, 0xfde1ad, 10, 3, 0.07);
-        for (const f of fighters)
-          if (
+        burst(p, 0xfde1ad, 10, 3, 0.07);
+        const victim = fighters.find(
+          (f) =>
             f !== owner &&
             f.hp > 0 &&
-            (fire
-              ? f.p.distanceTo(p) < (s.enhanced ? 5.5 : 4.5)
-              : f.body.handle === hit.collider.parent()?.handle)
-          )
-            f.damage(
-              s.enhanced ? 48 : fire ? 34 : 15,
-              owner,
-              s.enhanced ? 21 : fire ? 15 : 4,
-              s.enhanced ? "Katon +" : fire ? "Katon" : "Kunai",
-            );
+            f.body.handle === hit.collider.parent()?.handle,
+        );
+        victim?.damage(15, owner, 4, "Kunai");
       }
       scene.remove(mesh);
       world.removeRigidBody(body);
@@ -681,7 +631,7 @@ export function resetBattle(spawns: number[][]) {
     world.removeRigidBody(entry.b);
   }
   hits.length = shots.length = logs.length = 0;
-  ember.intensity = 0;
+  clearElements();
   Object.assign(impact, { freeze: 0, shake: 0, flash: 0 });
   for (const f of fighters) {
     const [x, z] = spawns[f.id];
@@ -695,6 +645,8 @@ export function resetBattle(spawns: number[][]) {
       charge: false,
       focus: 0,
       empowered: false,
+      casting: f.element,
+      castCooldown: 4,
       jumps: 0,
       cd: { dash: 0, throw: 0, cast: 0, swap: 0 },
       inv: 0,

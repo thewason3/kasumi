@@ -1,3 +1,4 @@
+import { clash, release, clearElements, arts } from "./combat/elements";
 import { Avatar, roster } from "./animation/avatar";
 import { separateLandings } from "./physics/landing";
 import { feedback, clearFeedback } from "./engine/feedback";
@@ -127,7 +128,9 @@ el("skills").innerHTML = icons
       '</strong><svg viewBox="0 0 24 24"><path d="' +
       path +
       '"/></svg>' +
+      '<span class="artName">' +
       name +
+      "</span>" +
       '<div class="cd"></div></div>',
   )
   .join("");
@@ -201,6 +204,7 @@ function pause(end = false) {
   input.active = false;
   buffer = castBuffer = chargeTimer = 0;
   el("skills").classList.remove("selecting");
+  el("elements").classList.remove("selecting");
   melee = undefined;
   finished = end;
   input.clear();
@@ -297,6 +301,7 @@ function cursorMode(show: boolean) {
   input.cursor = show;
   input.resetPointer();
   el("skills").classList.toggle("selecting", show);
+  el("elements").classList.toggle("selecting", show);
   if (show) {
     if (document.pointerLockElement) document.exitPointerLock();
   } else capture();
@@ -315,6 +320,81 @@ el("skills")
 canvas.onclick = () => {
   if (running && input.cursor) cursorMode(false);
 };
+const slot = el("skills").children[4] as HTMLElement;
+const school = el("schools"),
+  elements = el("elements");
+function select(id: number) {
+  const art = arts[id];
+  player.element = id;
+  for (const row of [school, elements]) {
+    Array.from(row.children).forEach((item, i) =>
+      item.setAttribute("aria-pressed", String(i === id)),
+    );
+  }
+  const hue = "#" + art.color.toString(16).padStart(6, "0");
+  slot.style.borderColor = hue;
+  slot.querySelector("svg")!.style.fill = hue;
+  slot.querySelector("path")!.setAttribute("d", art.path);
+  slot.querySelector(".artName")!.textContent = art.name;
+  el("schoolInfo").textContent =
+    art.name +
+    " · " +
+    art.effect +
+    " · ◆ " +
+    art.cost +
+    " · Ventaja contra " +
+    arts[(id + 1) % 5].label.toLowerCase();
+}
+function setupArts() {
+  for (const row of [school, elements]) {
+    arts.forEach((art, id) => {
+      const node = document.createElement("button");
+      node.type = "button";
+      node.style.setProperty(
+        "--hue",
+        "#" + art.color.toString(16).padStart(6, "0"),
+      );
+      node.title =
+        art.name +
+        " · " +
+        art.effect +
+        " · ◆ " +
+        art.cost +
+        " · " +
+        art.cd +
+        " s";
+      node.innerHTML =
+        '<svg viewBox="0 0 24 24"><path d="' +
+        art.path +
+        '"/></svg><span>' +
+        art.label +
+        "</span>" +
+        (row === elements ? "<kbd>" + (id + 1) + "</kbd>" : "");
+      node.onclick = () => {
+        if (row === elements && !input.cursor) return;
+        select(id);
+        if (row === elements) {
+          input.edges.add("KeyE");
+          cursorMode(false);
+        }
+      };
+      row.appendChild(node);
+    });
+  }
+  select(0);
+  let scrollAt = 0;
+  window.addEventListener(
+    "wheel",
+    (e) => {
+      if (!running || input.cursor || e.ctrlKey || !e.deltaY) return;
+      e.preventDefault();
+      if (performance.now() < scrollAt) return;
+      scrollAt = performance.now() + 95;
+      select((player.element + Math.sign(e.deltaY) + 5) % 5);
+    },
+    { passive: false },
+  );
+}
 function step() {
   if (!running) return;
   impact.freeze = Math.max(0, impact.freeze - dt);
@@ -408,7 +488,17 @@ function step() {
   if (melee && !lock && melee.p.distanceTo(p) < 3 && player.chain > 0)
     shot.copy(melee.p.sub(origin)).normalize();
   if (keys.has("hit") || keys.has("KeyJ")) buffer = 0.23;
-  if (keys.has("KeyE") && player.chakra >= 30 && player.cd.cast <= 0.12) {
+  for (const key of keys) {
+    if (/^Digit[1-5]$/.test(key)) {
+      select(Number(key.slice(-1)) - 1);
+      keys.add("KeyE");
+    }
+  }
+  if (
+    keys.has("KeyE") &&
+    player.chakra >= arts[player.element].cost &&
+    player.cd.cast <= 0.12
+  ) {
     castBuffer = 0.35;
     buffer = 0;
   }
@@ -439,7 +529,7 @@ function step() {
     buffer = 0;
   }
   if (keys.has("KeyQ")) player.start("throw", shot);
-  if (player.action === "cast" && !player.fired) {
+  if (player.action === "cast" && !player.fired && (lock || input.manual)) {
     player.aim.copy(shot);
     player.dir.copy(shot).setY(0).normalize();
   }
@@ -505,6 +595,7 @@ function hud() {
     "values",
     "♥ " + Math.ceil(player.hp) + "  ◆ " + Math.floor(player.chakra),
   );
+  const art = arts[player.element];
   const shrinking = stage % 2 === 1 || stage === 6;
   write(
     "stats",
@@ -542,8 +633,10 @@ function hud() {
       : player.wall
         ? "Ascenso · Chakra ↓"
         : player.charge
-          ? player.focus === 1 && player.chakra >= 45 && !player.cd.cast
-            ? "E  ·  Katon potenciado listo"
+          ? player.focus === 1 &&
+            player.chakra >= art.cost + 15 &&
+            !player.cd.cast
+            ? "E · " + art.name + " potenciado"
             : "Concentrando chakra  " + Math.floor(player.focus * 100) + "%"
           : relic.visible
             ? arrow + "  Pergamino secreto"
@@ -575,9 +668,13 @@ function hud() {
   (["dash", "throw", "cast", "swap"] as const).forEach((key, i) => {
     const c = cooldowns[[1, 3, 4, 5][i]],
       v = player.cd[key],
-      low = key === "cast" && player.chakra < 30;
-    c.style.height = (low ? 100 : (100 * v) / duration[key]) + "%";
-    const label = v ? String(Math.ceil(v)) : low ? "◆30" : "";
+      low = key === "cast" && player.chakra < art.cost;
+    c.style.height =
+      (low
+        ? 100
+        : (100 * v) / (key === "cast" ? player.castCooldown : duration[key])) +
+      "%";
+    const label = v ? String(Math.ceil(v)) : low ? "◆" + art.cost : "";
     if (c.textContent !== label) c.textContent = label;
   });
 }
@@ -736,6 +833,7 @@ async function init() {
       brains.push(new Brain(f));
     } else player = f;
   });
+  setupArts();
   syncRigs = batchRigs(
     scene,
     fighters.map((f) => f.rig),
@@ -744,7 +842,7 @@ async function init() {
   ring();
   draw(0.016);
   if (!context)
-    el("mode").textContent = "Battle Royale · Modo compatible · 2.0.1";
+    el("mode").textContent = "Battle Royale · Modo compatible · 2.1";
   combo.hidden = !data;
   play.disabled = false;
   play.textContent = "Entrar al valle　→";
@@ -774,6 +872,9 @@ async function init() {
   if (import.meta.env.DEV)
     Object.assign(window, {
       game: {
+        spell: { clash, release, clearElements, arts },
+        ray,
+        V,
         trunks,
         fighters,
         get brains() {

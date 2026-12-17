@@ -9,7 +9,7 @@ p.goto(os.getenv('GAME_URL','http://localhost:5173'))
 p.wait_for_selector('#play:enabled',timeout=30000)
 ev=p.evaluate
 result=ev("""()=>{
- document.querySelector('button').click()
+ document.querySelector('#play').click()
  const {player:f,input:i,step,world,fighters:fs,brains,skip}=game
  brains.forEach(b=>b.tick=()=>{})
  const run=n=>{for(let j=0;j<n;j++)step()},tap=k=>{i.edges.add(k);step()},put=(f,x,y,z)=>{f.body.setTranslation({x,y,z},true);f.body.setLinvel({x:0,y:0,z:0},true)}
@@ -33,7 +33,7 @@ assert result['buff']
 assert [result['hit'+str(i)][1] for i in range(3)]==[87,74,52]
 assert result['kunai']==37 and result['katon']==3 and result['zone']<100
 assert 'Victoria' in result['result']
-assert ev("""()=>{document.querySelector('button').click();game.step();return game.fighters.every(f=>f.hp===100&&f.body.isEnabled())}""")
+assert ev("""()=>{document.querySelector('#play').click();game.step();return game.fighters.every(f=>f.hp===100&&f.body.isEnabled())}""")
 print('Reinicio verificado')
 result=ev("""()=>{
  const {player,brains,step,input,fighters,draw}=game
