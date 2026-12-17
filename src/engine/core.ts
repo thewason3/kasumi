@@ -11,15 +11,25 @@ export class InputManager {
   turnY = 0;
   manual = false;
   edge = 0;
-  edgeTime = 0;
+  cursor = false;
+  autoYaw?: number;
+  private travelYaw?: number;
+  private lastPoint?: [number, number];
+  resetPointer() {
+    this.edge = this.turnX = this.turnY = 0;
+    this.lastPoint = undefined;
+    this.held.delete("hit");
+    this.held.delete("guard");
+  }
+
   update(dt: number) {
     // Los deltas del ratón ya representan desplazamiento desde el evento anterior.
     const dx = this.turnX * this.sensitivity,
       dy = this.turnY * this.sensitivity * 0.8;
-    this.edgeTime -= dt;
-    if (this.edgeTime <= 0) this.edge = 0;
+
     this.manual =
-      Math.abs(dx) + Math.abs(dy) > 0.023 ||
+      dx !== 0 ||
+      dy !== 0 ||
       !!this.edge ||
       ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].some((k) =>
         this.down(k),
@@ -37,45 +47,56 @@ export class InputManager {
   pitch = 0.2;
   constructor() {
     onkeydown = (e) => {
-      if (!e.repeat) this.edges.add(e.code);
+      if (!this.active) return;
+      if (!e.repeat) {
+        this.edges.add(e.code);
+        if (e.code === "KeyV") this.travelYaw = this.yaw;
+        if (e.code === "KeyX")
+          this.autoYaw = this.autoYaw === undefined ? this.yaw : undefined;
+        if (["KeyW", "KeyA", "KeyS", "KeyD"].includes(e.code))
+          this.autoYaw = undefined;
+      }
       this.held.add(e.code);
       if (e.code === "Space") e.preventDefault();
     };
-    onkeyup = (e) => this.held.delete(e.code);
-    onmousemove = (e) => {
-      if (!this.active) return;
-      // Descarta saltos artificiales al capturar el cursor.
-      if (
-        document.pointerLockElement &&
-        (Math.abs(e.movementX) > Math.max(500, innerWidth * 0.7) ||
-          Math.abs(e.movementY) > Math.max(400, innerHeight * 0.7))
-      )
-        return;
-      this.turnX += e.movementX;
-      this.turnY += e.movementY;
-      this.edgeTime = 0.3;
-      this.edge = document.pointerLockElement
-        ? 0
-        : e.clientX <= 3
-          ? -1
-          : e.clientX >= innerWidth - 4
-            ? 1
-            : 0;
+    onkeyup = (e) => {
+      if (e.code === "KeyV") this.travelYaw = undefined;
+      this.held.delete(e.code);
     };
-    document.addEventListener("pointerlockchange", () => {
-      this.edge = this.turnX = this.turnY = 0;
-    });
-    document.addEventListener("mouseleave", () => {
-      this.edge = 0;
-      this.held.delete("hit");
-      this.held.delete("guard");
-    });
+    // Leer una sola fuente de movimiento, aunque se mantengan pulsadas teclas.
+    onmousemove = (e) => {
+      if (!this.active || this.cursor) return;
+      if (document.pointerLockElement) {
+        if (
+          Math.abs(e.movementX) > Math.max(500, innerWidth * 0.7) ||
+          Math.abs(e.movementY) > Math.max(400, innerHeight * 0.7)
+        )
+          return;
+        this.turnX += e.movementX;
+        this.turnY += e.movementY;
+        return;
+      }
+      // El modo libre también funciona si el navegador informa movementX/Y a cero.
+      const prev = this.lastPoint;
+      this.lastPoint = [e.clientX, e.clientY];
+      this.turnX += prev ? e.clientX - prev[0] : e.movementX;
+      this.turnY += prev ? e.clientY - prev[1] : e.movementY;
+      this.edge = e.clientX <= 3 ? -1 : e.clientX >= innerWidth - 4 ? 1 : 0;
+    };
+    document.addEventListener("pointerlockchange", () => this.resetPointer());
+    document.addEventListener("mouseleave", () => this.resetPointer());
     onmouseup = (e) => {
       if (!e.button) this.held.delete("hit");
       if (e.button === 2) this.held.delete("guard");
     };
     oncontextmenu = (e) => e.preventDefault();
     onmousedown = (e) => {
+      if (!this.active || this.cursor) return;
+      if (e.button === 1) {
+        e.preventDefault();
+        this.edges.add("KeyE");
+        return;
+      }
       if (e.button === 2 && this.active) {
         this.held.add("guard");
         this.edges.add("guard");
@@ -88,7 +109,9 @@ export class InputManager {
     onblur = () => this.clear();
   }
   clear() {
-    this.edge = this.turnX = this.turnY = 0;
+    this.resetPointer();
+    this.autoYaw = this.travelYaw = undefined;
+    this.cursor = false;
     this.manual = false;
     this.held.clear();
     this.edges.clear();
@@ -97,13 +120,15 @@ export class InputManager {
     return this.held.has(k);
   }
   move() {
+    if (this.autoYaw !== undefined)
+      return new V(-Math.sin(this.autoYaw), 0, -Math.cos(this.autoYaw));
     return new V(
       +this.down("KeyD") - +this.down("KeyA"),
       0,
       +this.down("KeyS") - +this.down("KeyW"),
     )
       .normalize()
-      .applyAxisAngle(new V(0, 1, 0), this.yaw);
+      .applyAxisAngle(new V(0, 1, 0), this.travelYaw ?? this.yaw);
   }
   forward() {
     return new V(

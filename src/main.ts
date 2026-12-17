@@ -109,7 +109,7 @@ const icons = [
   ["C", "Chakra", "M12 0L20 12 12 24 4 12ZM2 2L5 6 1 12ZM22 2L19 6 23 12Z"],
   ["Q", "Kunai", "M23 1L18 14 12 15 5 22 2 19 9 12 10 6Z"],
   [
-    "E",
+    "E · Medio",
     "Katon",
     "M11 0Q24 10 20 18Q17 24 12 23Q18 18 11 12Q13 16 8 18L9 23Q0 19 5 8L8 13Q14 6 11 0",
   ],
@@ -144,7 +144,9 @@ let player: Fighter,
   started = false;
 let lock: Fighter | undefined;
 let melee: Fighter | undefined;
-let buffer = 0;
+let buffer = 0,
+  castBuffer = 0,
+  chargeTimer = 0;
 const slider = el("sensitivity") as HTMLInputElement;
 try {
   slider.value = localStorage.getItem("kasumi.sensitivity") ?? "100";
@@ -197,7 +199,8 @@ function pause(end = false) {
   if (!running) return;
   running = false;
   input.active = false;
-  buffer = 0;
+  buffer = castBuffer = chargeTimer = 0;
+  el("skills").classList.remove("selecting");
   melee = undefined;
   finished = end;
   input.clear();
@@ -223,10 +226,15 @@ function pause(end = false) {
   play.textContent = end ? "Volver a jugar  ↻" : "Continuar  →";
 }
 document.onpointerlockchange = () => {
-  if (!document.pointerLockElement) pause();
+  if (!document.pointerLockElement && !input.cursor) pause();
 };
 window.addEventListener("blur", () => pause());
 window.addEventListener("keydown", (e) => {
+  if (e.code === "Tab" && running) {
+    e.preventDefault();
+    if (!e.repeat) cursorMode(!input.cursor);
+    return;
+  }
   if (e.code === "Escape" || e.code === "KeyP") pause();
 });
 
@@ -276,11 +284,36 @@ play.onclick = () => {
   input.clear();
   el("menu").hidden = true;
   el("hud").hidden = false;
+  capture();
+};
+function capture() {
   try {
     canvas.requestPointerLock?.()?.catch(() => {});
   } catch {
     /* La cámara también admite el puntero libre. */
   }
+}
+function cursorMode(show: boolean) {
+  input.cursor = show;
+  input.resetPointer();
+  el("skills").classList.toggle("selecting", show);
+  if (show) {
+    if (document.pointerLockElement) document.exitPointerLock();
+  } else capture();
+}
+const shortcuts = ["hit", "KeyF", "KeyC", "KeyQ", "KeyE", "KeyR"];
+el("skills")
+  .querySelectorAll<HTMLElement>(".slot")
+  .forEach((node, index) => {
+    node.onclick = () => {
+      if (!running || !input.cursor) return;
+      if (shortcuts[index] === "KeyC") chargeTimer = chargeTimer > 0 ? 0 : 1.5;
+      else input.edges.add(shortcuts[index]);
+      cursorMode(false);
+    };
+  });
+canvas.onclick = () => {
+  if (running && input.cursor) cursorMode(false);
 };
 function step() {
   if (!running) return;
@@ -375,6 +408,22 @@ function step() {
   if (melee && !lock && melee.p.distanceTo(p) < 3 && player.chain > 0)
     shot.copy(melee.p.sub(origin)).normalize();
   if (keys.has("hit") || keys.has("KeyJ")) buffer = 0.23;
+  if (keys.has("KeyE") && player.chakra >= 30 && player.cd.cast <= 0.12) {
+    castBuffer = 0.35;
+    buffer = 0;
+  }
+  if (castBuffer > 0) {
+    if (keys.has("KeyF") || keys.has("KeyR")) castBuffer = 0;
+    else if (
+      !player.action &&
+      player.hurt <= 0 &&
+      !player.guarding &&
+      !player.cd.cast
+    ) {
+      player.start("cast", shot);
+      castBuffer = 0;
+    } else castBuffer = Math.max(0, castBuffer - dt);
+  }
   buffer = Math.max(0, buffer - dt);
   const attack = buffer > 0 || input.down("hit") || input.down("KeyJ");
   if (
@@ -382,6 +431,7 @@ function step() {
     !player.guarding &&
     !player.action &&
     player.hurt <= 0 &&
+    castBuffer === 0 &&
     !keys.has("KeyE") &&
     !keys.has("KeyF")
   ) {
@@ -389,21 +439,32 @@ function step() {
     buffer = 0;
   }
   if (keys.has("KeyQ")) player.start("throw", shot);
-  if (keys.has("KeyE")) player.start("cast", shot);
-  if (player.action === "cast" && !player.fired && lock) player.aim.copy(shot);
+  if (player.action === "cast" && !player.fired) {
+    player.aim.copy(shot);
+    player.dir.copy(shot).setY(0).normalize();
+  }
   if (keys.has("KeyF") && !d.lengthSq()) player.dir.copy(front);
   if (keys.has("KeyF") && input.down("KeyA") !== input.down("KeyD")) {
     d.set(Math.cos(input.yaw), 0, -Math.sin(input.yaw)).multiplyScalar(
       input.down("KeyD") ? 1 : -1,
     );
   }
+  if (
+    player.action ||
+    player.guarding ||
+    player.hurt > 0 ||
+    keys.has("KeyF") ||
+    keys.has("KeyC")
+  )
+    chargeTimer = 0;
   player.move(
     d,
     !player.guarding && (input.down("ShiftLeft") || input.down("ShiftRight")),
     keys.has("Space"),
     keys.has("KeyF"),
-    input.down("KeyC"),
+    input.down("KeyC") || chargeTimer > 0,
   );
+  chargeTimer = Math.max(0, chargeTimer - dt);
   keys.clear();
   relic.visible = time >= 2 && !owner;
   for (const b of brains)
@@ -491,17 +552,23 @@ function hud() {
   const punching = player.action.startsWith("strike");
   write(
     "closeHint",
-    player.defending > 0 && player.action
-      ? "Contraataque"
-      : player.guarding
-        ? player.defending > 0
-          ? "Bloqueo · Daño reducido"
-          : "Guardia"
-        : punching
-          ? player.combo + " / 6   ·   " + moves[player.combo - 1].name
-          : melee
-            ? "Clic izq. · Taijutsu"
-            : "",
+    input.cursor
+      ? "Elige una técnica · Tab para volver"
+      : player.defending > 0 && player.action
+        ? "Contraataque"
+        : player.guarding
+          ? player.defending > 0
+            ? "Bloqueo · Daño reducido"
+            : "Guardia"
+          : punching
+            ? player.combo + " / 6   ·   " + moves[player.combo - 1].name
+            : melee
+              ? "Clic izq. · Taijutsu"
+              : input.autoYaw !== undefined
+                ? "Avance automático · X para parar"
+                : input.down("KeyV")
+                  ? "Vista libre"
+                  : "",
   );
   el("cross").classList.toggle("ready", !!melee);
   el("flash").style.opacity = String(outside ? 0.65 : impact.flash * 3);
@@ -677,7 +744,7 @@ async function init() {
   ring();
   draw(0.016);
   if (!context)
-    el("mode").textContent = "Battle Royale · Modo compatible · 2.0";
+    el("mode").textContent = "Battle Royale · Modo compatible · 2.0.1";
   combo.hidden = !data;
   play.disabled = false;
   play.textContent = "Entrar al valle　→";

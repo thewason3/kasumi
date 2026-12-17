@@ -444,6 +444,15 @@
           right: 3%;
         }
       }
+      #skills.selecting .slot {
+        pointer-events: auto;
+        cursor: pointer;
+        outline: 1px solid #ffcd73;
+      }
+      #skills.selecting .slot:hover {
+        background: #603117;
+        transform: translateY(-5px);
+      }
     </style>
   </head>
   <body>
@@ -464,7 +473,7 @@
     </div>
     <div id="menu">
       <main>
-        <small id="mode">Battle Royale　 /　 1 vs. 5　 /　 2.0</small>
+        <small id="mode">Battle Royale　 /　 1 vs. 5　 /　 2.0.1</small>
         <h1>KASUMI</h1>
         <h2 id="title">El valle del sello</h2>
         <p id="story">
@@ -487,10 +496,11 @@
           <b>WASD</b> Mover　 <b>Shift</b> Correr y trepar　
           <b>Espacio</b> Doble salto<br /><b>F</b> Dash　
           <b>Clic izq. / J</b> Taijutsu　 <b>C</b> Chakra　 <b>Q</b> Kunai　
-          <b>E</b> Katon<br /><b>R</b> Sustitución　
+          <b>E / clic central</b> Katon<br /><b>R</b> Sustitución　
           <b>Ratón / ↑↓←→</b> Cámara　 <b>Esc</b> Pausa<br /><b>T</b> Fijar o
           soltar rival　 <b>C + E</b> Katon potenciado<br /><b>Clic der. / G</b>
-          Bloquear　 <b>A o D + F</b> Esquivar
+          Bloquear　 <b>A o D + F</b> Esquivar<br /><b>Tab</b> Elegir poder　
+          <b>V</b> Vista libre　 <b>X</b> Autoavance
         </footer>
       </main>
       <div id="preview" title="Arrastra para girar al personaje"></div>
