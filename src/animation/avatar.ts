@@ -31,7 +31,7 @@ const fabric = new T.MeshToonMaterial({
   vertexColors: true,
   side: T.DoubleSide,
 });
-function paint(mesh: T.SkinnedMesh, id: number, dye?: number) {
+function paint(mesh: T.SkinnedMesh, id: number, dye?: number, role?: string) {
   const g = mesh.geometry.clone();
   const col = g.getAttribute("color");
   const rgb = new T.Color(),
@@ -43,6 +43,25 @@ function paint(mesh: T.SkinnedMesh, id: number, dye?: number) {
     palette[3].lerp(new T.Color(0x3d3931), 0.58);
     palette[4].lerp(new T.Color(0xffdfa1), 0.52);
   }
+  const isStyle = mesh.name.startsWith("Style");
+  const hair =
+    role === "Sakura"
+      ? 0xf194a8
+      : role === "Naruto"
+        ? 0xffc326
+        : role === "Kakashi"
+          ? 0xbcc1d4
+          : role === "Sasuke"
+            ? 0x151528
+            : 0;
+  if (hair) {
+    palette[7].setHex(0xefba94);
+    palette[0].setHex(role === "Naruto" ? 0xf36b15 : 0x23283b);
+    palette[1].setHex(role === "Sasuke" ? 0x533974 : 0x151925);
+    palette[3].setHex(role === "Naruto" ? 0xf36b15 : 0x1a2639);
+    palette[4].setHex(role === "Naruto" ? 0x252432 : 0x28354b);
+  }
+  const pos = g.getAttribute("position");
   for (let i = 0; i < col.count; i++) {
     rgb.fromBufferAttribute(col, i);
     const j = old.findIndex(
@@ -54,6 +73,43 @@ function paint(mesh: T.SkinnedMesh, id: number, dye?: number) {
         ) < 0.001,
     );
     if (j !== -1) col.setXYZ(i, palette[j].r, palette[j].g, palette[j].b);
+    if (hair && isStyle) {
+      const y = pos.getY(i),
+        z = pos.getZ(i),
+        x = Math.abs(pos.getX(i));
+      if (
+        id === 2 &&
+        z > 0.006 &&
+        y > 1.54 &&
+        y < 1.71 &&
+        rgb.r > rgb.g * 1.45 &&
+        rgb.r > 0.06
+      ) {
+        const shade = Math.min(1.15, rgb.r * 2.8);
+        col.setXYZ(i, 0.95 * shade, 0.58 * shade, 0.38 * shade);
+      }
+      if (
+        y > 1.27 &&
+        (y > 1.7 || z < 0.04 || x > 0.079) &&
+        rgb.r < 0.26 &&
+        rgb.g < 0.23 &&
+        rgb.b < 0.22
+      ) {
+        const shade = 0.76 + rgb.r * 1.2;
+        rgb.setHex(hair).multiplyScalar(shade);
+        col.setXYZ(i, rgb.r, rgb.g, rgb.b);
+      }
+    }
+    if (
+      role === "Naruto" &&
+      !isStyle &&
+      pos.getY(i) < 1.04 &&
+      pos.getY(i) > 0.26 &&
+      Math.abs(pos.getX(i)) < 0.234 &&
+      rgb.r < 0.18
+    ) {
+      col.setXYZ(i, 0.91, 0.168, 0.012);
+    }
   }
   mesh.geometry = g;
   mesh.material = fabric;
@@ -67,7 +123,7 @@ export class Avatar {
   current?: T.AnimationAction;
   airborne = false;
   landing = 0;
-  constructor(data: GLTF, id: number, dye?: number) {
+  constructor(data: GLTF, id: number, dye?: number, role?: string) {
     this.scene = clone(data.scene);
     this.scene.position.y = -0.89;
     const { width, height } = ninjas[id];
@@ -81,7 +137,7 @@ export class Avatar {
         mesh.removeFromParent();
         continue;
       }
-      paint(mesh, id, dye);
+      paint(mesh, id, dye, role);
     }
     this.mixer = new T.AnimationMixer(this.scene);
     for (const clip of data.animations) {
@@ -120,7 +176,12 @@ export class Avatar {
       else if (this.landing > 0 && speed < 1) name = "land";
       else if (speed > 8) name = "sprint";
       else if (speed > 1)
-        name = speed < 2.6 && this.clips.has("walk") ? "walk" : "run";
+        name =
+          speed < 2.6 && this.clips.has("walk")
+            ? "walk"
+            : this.clips.has("jog")
+              ? "jog"
+              : "run";
       else name = guard ? "guard" : "idle";
     }
     const next = this.clips.get(name)!;
@@ -153,7 +214,7 @@ export class Avatar {
       next.time = T.MathUtils.clamp(phase, 0, 0.9999) * next.getClip().duration;
     }
     next.timeScale =
-      name === "run"
+      name === "run" || name === "jog"
         ? T.MathUtils.clamp(speed / 5.8, 0.65, 1.42)
         : name === "sprint"
           ? T.MathUtils.clamp(speed / 10, 0.84, 1.32)

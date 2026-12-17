@@ -461,7 +461,7 @@ function detonate(
     if (diff.length() > r || ray(p, diff.clone().normalize(), diff.length()))
       continue;
     f.damage(
-      enhanced ? art.plus : art.damage,
+      Math.round((enhanced ? art.plus : art.damage) * owner.power),
       owner,
       art.push * (enhanced ? 1.3 : 1),
       art.name + (enhanced ? " +" : ""),

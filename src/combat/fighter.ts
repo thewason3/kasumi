@@ -44,6 +44,10 @@ export class Fighter {
   hp = 100;
   chakra = 100;
   buff = false;
+  strolling = false;
+  maxHp = 100;
+  power = 1;
+  alias = "";
   speed = 0;
   travel = new Traversal();
   ground = false;
@@ -286,7 +290,9 @@ export class Fighter {
                   ? 3.2
                   : sprint
                     ? 10
-                    : 5.8) *
+                    : this.strolling
+                      ? 1.68
+                      : 5.8) *
           (this.buff ? 1.26 : 1);
     const vel = (rushing ? this.dashDir : d).clone().multiplyScalar(this.speed);
     if (
@@ -810,45 +816,49 @@ export function resetBattle(spawns: number[][]) {
   Object.assign(impact, { freeze: 0, shake: 0, flash: 0 });
   for (const f of fighters) {
     const [x, z] = spawns[f.id];
-    Object.assign(f, {
-      travel: new Traversal(),
-      hp: 100,
-      chakra: 100,
-      buff: false,
-      speed: 0,
-      ground: false,
-      wall: false,
-      charge: false,
-      focus: 0,
-      empowered: false,
-      casting: f.element,
-      castCooldown: 4,
-      jumps: 0,
-      cd: { dash: 0, throw: 0, cast: 0, swap: 0 },
-      inv: 0,
-      hurt: 0,
-      action: "",
-      elapsed: 0,
-      length: 1,
-      guarding: false,
-      parry: 0,
-      parryCooldown: 0,
-      counter: undefined,
-      defending: 0,
-      comboTarget: undefined,
-      combo: 0,
-      chain: 0,
-      opponent: undefined,
-      approach: 0,
-      fired: false,
-      last: undefined,
-    });
-    f.dir.set(0, 0, -1);
-    f.push.setScalar(0);
-    f.rig.root.visible = true;
-    f.body.setEnabled(true);
-    f.body.setTranslation(new V(x, height(x, z) + 1, z), true);
-    f.body.setLinvel(new V(), true);
+    restoreFighter(f, x, z);
   }
   world.step();
+}
+export function restoreFighter(f: Fighter, x: number, z: number) {
+  Object.assign(f, {
+    travel: new Traversal(),
+    hp: 100,
+    chakra: 100,
+    buff: false,
+    speed: 0,
+    ground: false,
+    wall: false,
+    charge: false,
+    focus: 0,
+    empowered: false,
+    casting: f.element,
+    castCooldown: 4,
+    jumps: 0,
+    cd: { dash: 0, throw: 0, cast: 0, swap: 0 },
+    inv: 0,
+    hurt: 0,
+    action: "",
+    elapsed: 0,
+    length: 1,
+    guarding: false,
+    parry: 0,
+    parryCooldown: 0,
+    counter: undefined,
+    defending: 0,
+    comboTarget: undefined,
+    combo: 0,
+    chain: 0,
+    opponent: undefined,
+    approach: 0,
+    fired: false,
+    last: undefined,
+  });
+  f.dir.set(0, 0, -1);
+  f.push.setScalar(0);
+  f.rig.root.visible = true;
+  f.body.setEnabled(true);
+  f.body.setTranslation(new V(x, height(x, z) + 1, z), true);
+  f.body.setLinvel(new V(), true);
+  f.previous.copy(f.p);
 }

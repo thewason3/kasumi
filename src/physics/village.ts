@@ -27,7 +27,7 @@ const visited = new Set<string>();
 const plan = document.getElementById("plan")!;
 export async function loadVillage(scene: T.Scene, world: R.World) {
   const model = await new GLTFLoader().loadAsync(
-    import.meta.env.BASE_URL + "models/aldea.glb?v=2.5",
+    import.meta.env.BASE_URL + "models/aldea.glb?v=2.6",
   );
   const material = new T.MeshLambertMaterial({ vertexColors: true });
   let footprints = "";
@@ -56,7 +56,7 @@ export async function loadVillage(scene: T.Scene, world: R.World) {
   });
   scene.add(model.scene);
   if (!exploring) return;
-  plan.innerHTML = `<svg viewBox="-78 -78 156 156"><g fill="#537689">${footprints}</g><text y="-61" fill="white" font-size="7" text-anchor="middle">↑ N</text>${places.map(({ x, z }, i) => `<g transform="translate(${x} ${z})"><circle r="3.6" fill="#ffce79"/><text y="1.8" text-anchor="middle" font-size="5">${i + 1}</text></g>`).join("")}<circle id="pin" stroke="#ffe596" stroke-width="1" r="5" fill="none"/><path id="you" d="M0 -5 L3 3 L0 2 L-3 3 Z" fill="#56ffff" stroke="#14253b" stroke-width=".5"/></svg><div><b>ALDEA KASUMI</b>${places.map(({ name }, i) => `<p>${i + 1} · ${name}</p>`).join("")}<small>N · Destino<br>M · Cerrar</small></div>`;
+  plan.innerHTML = `<svg viewBox="-78 -78 156 156"><g fill="#537689">${footprints}</g><text y="-61" fill="white" font-size="7" text-anchor="middle">↑ N</text>${places.map(({ x, z }, i) => `<g transform="translate(${x} ${z})"><circle r="3.6" fill="#ffce79"/><text y="1.8" text-anchor="middle" font-size="5">${i + 1}</text></g>`).join("")}<circle id="jobPin" stroke="#f09677" stroke-width="1.6" r="6.5" fill="none"/><circle id="pin" stroke="#ffe596" stroke-width="1" r="5" fill="none"/><path id="you" d="M0 -5 L3 3 L0 2 L-3 3 Z" fill="#56ffff" stroke="#14253b" stroke-width=".5"/></svg><div><b>ALDEA KASUMI</b>${places.map(({ name }, i) => `<p>${i + 1} · ${name}</p>`).join("")}<small>N · Destino<br>M · Cerrar</small></div>`;
 }
 export function navigate(keys: Set<string>) {
   if (keys.has("KeyM")) plan.hidden = !plan.hidden;

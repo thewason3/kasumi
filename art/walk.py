@@ -1,4 +1,4 @@
-"""blender -b art/Kasumi.blend -P art/walk.py. Exportar solo el ciclo de paseo."""
+"""blender -b art/Kasumi.blend -P art/walk.py. Exportar paseo y trote."""
 
 from pathlib import Path
 from math import pi, sin, cos, radians, degrees, hypot, acos, atan2
@@ -60,6 +60,40 @@ for frame in range(1, 27):
         rot("Coat" + k, 6 + 0.45 * max(0, thigh), side * 7, side * 3)
         for j in range(3):
             rot("Silk" + k + str(j), 5 * sin(a - j * 0.6), 0, side * 3)
+rig.animation_data.action.use_fake_user = True
+rig.animation_data.action = bpy.data.actions.new("jog")
+# Apoyo de 4 fotogramas por pie a 5.8 m/s, vuelo corto y contrarrotación del tronco.
+for frame in range(1, 19):
+    t = (frame - 1) / 18
+    ang = t * pi * 2
+    shift = sin(ang)
+    hip = rig.pose.bones["Pelvis"]
+    hip.location = basis["Pelvis"].inverted() @ Vector(
+        (0.024 * shift, 0, -0.033 - 0.048 * cos(ang * 2 - 1.34))
+    )
+    hip.keyframe_insert("location", frame=frame)
+    rot("Pelvis", 0, -7 * cos(ang), 2 * shift)
+    rot("Spine", 9, 7 * cos(ang), -2 * shift)
+    rot("Chest", 6, 6 * cos(ang), -1.5 * shift)
+    rot("Head", -12 + 1.4 * sin(2 * ang), -6 * cos(ang))
+    rot("Pony", 9 * cos(ang * 2), 5 * shift)
+    for side, k in [(-1, "R"), (1, "L")]:
+        u = (t + (0.5 if side < 0 else 0)) % 1
+        phase = 2 * pi * u
+        swing = cos(phase)
+        thigh = -17 - 39 * cos(phase + 0.42)
+        shin = 22 + 74 * max(0, -sin(phase + 0.24)) ** 1.4 + 15 * max(0, swing)
+        rot("Thigh" + k, thigh, 6 * cos(ang), side * 3)
+        rot("Shin" + k, shin)
+        rot("Foot" + k, -thigh - shin + 30 * max(0, -sin(phase)), 0, -side * 2)
+        rot("Upper" + k, -9 + 41 * cos(phase + 0.3), 0, side * 10)
+        rot("Fore" + k, -70 + 13 * swing, 0, -side * 6)
+        rot("Coat" + k, 19 + 15 * max(0, -swing), side * 7, side * 4)
+        for j in range(3):
+            rot("Silk" + k + str(j), 11 * sin(ang - j * 0.6), 0, side * 4)
+rig.animation_data.action.use_fake_user = True
+rig.animation_data.action = bpy.data.actions["walk"]
+
 sc.frame_start = 1
 sc.frame_end = 26
 sc.frame_set(1)
@@ -69,6 +103,7 @@ bpy.ops.export_scene.gltf(
     filepath=str(root / "public/models/paseo.glb"),
     export_format="GLB",
     export_animations=True,
+    export_frame_range=False,
     export_animation_mode="ACTIONS",
     export_force_sampling=True,
     export_yup=True,

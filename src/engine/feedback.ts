@@ -61,10 +61,11 @@ export function feedback(
     if (node.hidden) continue;
     const life = Math.ceil(f.hp);
     const title = hp.previousSibling!;
-    if (title.nodeValue !== f.ninja.name) title.nodeValue = f.ninja.name;
+    if (title.nodeValue !== (f.alias || f.ninja.name))
+      title.nodeValue = f.alias || f.ninja.name;
     if (life !== bars[f.id].last) {
       hp.textContent = "♥ " + life;
-      fill.style.transform = "scaleX(" + f.hp / 100 + ")";
+      fill.style.transform = "scaleX(" + f.hp / f.maxHp + ")";
       bars[f.id].last = life;
     }
     node.classList.toggle("target", lock === f);
@@ -122,7 +123,7 @@ export function feedback(
         "  −" +
         value +
         "   /   " +
-        victim.ninja.name +
+        (victim.alias || victim.ninja.name) +
         "  " +
         (victim.hp ? Math.ceil(victim.hp) + " PS" : "KO");
       marker.textContent = "╳";
@@ -145,7 +146,7 @@ export function feedback(
     ticker.hidden = false;
     ticker.textContent =
       "◎  " +
-      lock.ninja.name +
+      (lock.alias || lock.ninja.name) +
       "   ·   " +
       Math.ceil(lock.hp) +
       " / 100   ·   T para soltar";

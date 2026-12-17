@@ -1,3 +1,4 @@
+import { Campaign } from "./campaign";
 import { ray } from "./world";
 import { ninjas } from "../combat/ninjas";
 import * as T from "three";
@@ -13,9 +14,9 @@ import { places, showRoom, navigate, exploreHud } from "./village";
 
 export async function walking() {
   const motion = await new GLTFLoader().loadAsync(
-    import.meta.env.BASE_URL + "models/paseo.glb?v=2.5",
+    import.meta.env.BASE_URL + "models/paseo.glb?v=2.6",
   );
-  return motion.animations[0];
+  return motion.animations;
 }
 const doors = ["mercado", "armas", "academia", "hospital"].map((id) =>
   places.find((p) => p.id === id)!,
@@ -115,6 +116,13 @@ class Resident {
 }
 type Write = (id: string, s: string) => void;
 export class VillageLife {
+  readonly campaign: Campaign;
+  start(f: Fighter) {
+    this.campaign.start(f);
+    this.equipped = this.campaign.save.equipped;
+    if (this.campaign.save.squad) this.recruit(f);
+  }
+
   room = -1;
   squad = false;
   private visitors: Resident[] = [];
@@ -133,7 +141,7 @@ export class VillageLife {
     private scene: T.Scene,
     private data: GLTF | null,
     private gpu: boolean,
-    walk?: T.AnimationClip,
+    walk?: T.AnimationClip[],
   ) {
     this.light.visible = false;
     scene.add(this.light);
@@ -144,9 +152,10 @@ export class VillageLife {
       document.getElementById("hud")!.append(tag);
       this.markers.push(tag);
     }
+    if (data && walk)
+      this.data = data = { ...data, animations: [...data.animations, ...walk] };
+    this.campaign = new Campaign(scene, data, gpu);
     if (!data) return;
-    if (walk)
-      this.data = data = { ...data, animations: [...data.animations, walk] };
     this.visitors = routes.map(
       (route, i) =>
         new Resident(
@@ -233,6 +242,7 @@ export class VillageLife {
   tick(f: Fighter, i: InputManager, view: CameraController, dt: number) {
     const keys = i.edges,
       p = f.p;
+    this.campaign.tick(f, keys, dt, this.room);
     this.until -= dt;
     this.meal -= dt;
     if (this.meal > 0) f.chakra = Math.min(100, f.chakra + dt * 14);
@@ -253,6 +263,8 @@ export class VillageLife {
         }
         if (n === 1) {
           this.equipped = true;
+          this.campaign.save.equipped = true;
+          this.campaign.persist();
           this.say(
             "Taro · Kunais equipados. Ahora puedes lanzarlos el doble de rápido.",
           );
@@ -278,6 +290,8 @@ export class VillageLife {
           if (this.lesson === 3) {
             this.lesson = -1;
             this.recruit(f);
+            this.campaign.save.squad = true;
+            this.campaign.persist();
             this.say(
               "Aya · ¡Bien hecho! Sal con B y guía nuestra patrulla por las calles.",
             );
@@ -304,7 +318,7 @@ export class VillageLife {
         dist = gap;
       }
     });
-    if (door >= 0) {
+    if (door >= 0 && !this.campaign.battle) {
       this.prompt = "B · Entrar en " + names[door];
       if (keys.has("KeyB")) {
         this.transfer(door, f, i, view);
@@ -377,6 +391,7 @@ export class VillageLife {
     write("perks", buffs.join(" · "));
     write("talk", (this.until > 0 ? this.notice + "<br>" : "") + this.prompt);
     camera.updateMatrixWorld();
+    this.campaign.render(p, camera, dt, yaw, this.room, write);
     this.markers.forEach((tag, j) => {
       const d = doors[j],
         v = new T.Vector3(d.x * 1.15, 3.12, d.z + (j > 1 ? -1 : 0));

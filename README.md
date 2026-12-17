@@ -3,6 +3,38 @@
 
 Juego local para un jugador con teclado y ratón. Si WebGL 2 no está disponible se activa el renderizado por CPU. Usa un navegador de escritorio con aceleración gráfica. Personajes, escenarios y sonidos generados por código. No requiere servicios de terceros durante la partida.
 
+## Versión 2.6 · Campaña ninja
+
+[Entrar a la campaña](https://thewason3.github.io/kasumi/?v=2.6)
+
+![Primer encargo en el mercado](docs/campana.jpg)
+
+Elige **Explorar aldea**. Acércate a Sakura, a tu derecha, y pulsa **L**. La brújula de misión indica el siguiente objetivo. **I** abre el diario, **M** muestra el destino de campaña en coral y **Z** alterna paseo y trote. Al terminar cada misión, regresa a quien te la encargó y pulsa **L** para cobrar.
+
+| Misión | Responsable | Objetivo | XP | Ryō |
+|---|---|---|---:|---:|
+| D | [Sakura](art/reparto/Sakura/vista.jpg) | Recoge tres paquetes con L | 80 | 70 |
+| C | [Towa](art/reparto/Towa/vista.jpg) | Vence a dos asesinos al sur | 130 | 110 |
+| B | [Sasuke](art/reparto/Sasuke/vista.jpg) | Derrota al captor, libera a Suzu con L y acompáñala al hospital | 160 | 150 |
+| A | [Kakashi](art/reparto/Kakashi/vista.jpg) | Vence al jefe del campo de práctica | 240 | 200 |
+| S | [Kaede](art/reparto/Kaede/vista.jpg) | Defiende el Consejo y vence al general | 340 | 320 |
+
+Los ANBU defienden la puerta y al Kage con ataques de apoyo cuando tienen línea de visión. **T** fija a un enemigo. Tras una derrota reapareces en la avenida y conservas los objetivos completados. El circuito puede repetirse después de cobrar S.
+
+- [Naruto](art/reparto/Naruto/vista.jpg) entrena la recarga de técnicas durante 90 segundos con **U**. Busca a Mugi al otro lado de la avenida para comprar tónicos con **U**. También puedes comprarlos en el hospital con **L**.
+- **O** consume un tónico de 35 ryō y recupera hasta 50 de vida y 40 de chakra.
+- Comienzas como estudiante. Los ascensos a Genin, Chūnin, Jōnin y capitán ANBU requieren 80, 210, 610 y 950 XP totales. Cada ascenso añade 15 puntos porcentuales al daño elemental de campaña. La progresión es compartida por los seis ninjas jugables y no se aplica a las partidas competitivas.
+
+### Guardado
+
+La campaña guarda automáticamente en este navegador el personaje elegido, los objetivos, el número de misiones, la experiencia, el dinero, los tónicos, la patrulla y los kunais ligeros. Se reanuda desde la avenida. La posición, el estado de una pelea y los efectos temporales no se guardan. En el menú o con **Esc**, usa **Exportar** para conservar el archivo JSON y **Restaurar** para cargarlo. Borrar datos del sitio o cerrar una sesión privada puede eliminar la copia local. No hay sincronización entre dispositivos.
+
+### Reparto y modelos
+
+[Galería de campaña](art/reparto/README.md) · [Accesorios de Blender](art/Guardia.blend) · [Animaciones](art/Paseo.blend)
+
+Los personajes de referencia son adaptaciones visuales de imágenes aportadas para el proyecto y usan el esqueleto de Kasumi. Los papeles y encargos pertenecen a esta campaña. El reparto de campaña es no jugable. Los complementos se regeneran con `blender -b -P art/roles.py`. El trote y el paseo se generan con `blender -b art/Kasumi.blend -P art/walk.py`. Con Vite en el puerto 5173, `python tests/campaign.py` verifica los objetivos, los pagos y la recuperación del archivo. Usa posiciones y daño controlados para probar las transiciones.
+
 ## Versión 2.5 · Aldea viva
 
 [Exploración libre](https://thewason3.github.io/kasumi/?map=aldea) · [Combate urbano](https://thewason3.github.io/kasumi/?modo=combate) · [Combate en el valle](https://thewason3.github.io/kasumi/?map=valle)
@@ -34,7 +66,7 @@ El mobiliario y los locales son originales. Los habitantes reutilizan los modelo
 
 ### Preparación del modo historia
 
-Los ocho destinos tienen identificadores y coordenadas de entrada en [village.ts](src/physics/village.ts). Para registrar una visita se requiere una distancia horizontal menor de 2,8 m y una altura del centro del jugador inferior a 3 m. Las visitas, mejoras y el equipo duran una sesión de exploración. Los encargos narrativos y el guardado quedan para próximas fases.
+Los ocho destinos tienen identificadores y coordenadas de entrada en [village.ts](src/physics/village.ts). Para registrar una visita se requiere una distancia horizontal menor de 2,8 m y una altura del centro del jugador inferior a 3 m. El contador de lugares visitados se reinicia en cada nueva sesión. El progreso de campaña se conserva por separado.
 
 [Escena editable de Blender](art/Aldea.blend) · [Modelo web](public/models/aldea.glb)
 

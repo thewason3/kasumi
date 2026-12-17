@@ -245,3 +245,59 @@ for z in [13.9, 24, 30.3]:
         for dy in [-0.55, -0.06]:
             loft(u, h + dy, z, 0.31, 0.085, 0.31, ink, n=8)
     finish("Verbena")
+# Pabellones de guardia en las dos alas del Consejo.
+for s in (-1, 1):
+    x, z = s * 10, -26
+    solid(x, z, 5.2, 7.7, 5.2)
+    loft(x, 0, z, 5.2, 7.7, 5.2, ivory)
+    for j in range(2):
+        y = j * 3.7
+        loft(x, y + 0.98, z, 5.31, 1.83, 5.31, tile)
+        for a in range(4):
+            for k in range(-2, 3):
+                u, v = k * 1.19, 2.7
+                loft(
+                    x + u * cos(a * pi / 2) - v * sin(a * pi / 2),
+                    y,
+                    z + v * cos(a * pi / 2) + u * sin(a * pi / 2),
+                    0.17,
+                    3.32,
+                    0.17,
+                    red,
+                )
+        loft(x, y + 3.17, z, 6.4, 0.18, 6.4, gold)
+        loft(x, y + 3.35, z, 6.4, 0.59, 6.4, ink, 0.77)
+    loft(x, 7.72, z, 5.6, 1.48, 5.6, red, 0.28)
+    loft(x, 9.2, z, 1.63, 0.2, 1.63, gold)
+    solid(x, z, 3, 1.6, 3, 7.7)
+    finish("Bastión")
+# Galerías de paso entre los barrios. La calle queda libre bajo el tablero.
+for s in [-1, 1]:
+    x = s * 18
+    for z in [-9, 27]:
+        loft(x, 5, z, 10.4, 0.34, 2.7, wood)
+        solid(x, z, 10.35, 0.34, 2.7, 5)
+        for side in [-1, 1]:
+            for i in range(-9, 10):
+                loft(x + i * 0.53, 5.34, z + 1.29 * side, 0.075, 0.83, 0.08, red)
+            for y in [5.51, 6.16]:
+                loft(x, y, z + side * 1.29, 10.31, 0.1, 0.16, gold if y > 6 else red)
+            for k in range(-4, 5, 2):
+                loft(x + k, 4.54, z + side * 1.23, 0.34, 0.49, 0.34, red, n=10)
+        finish("Pasarela")
+# Huertos de bambú en los caminos exteriores
+rng = random.Random(260)
+for s in [-1, 1]:
+    for z in [-39, -21, -4, 13, 33]:
+        x = s * 52
+        loft(x, 0, z, 2.5, 0.48, 6.4, wood)
+        solid(x, z, 2.5, 0.48, 6.4)
+        for j in range(14):
+            u = x + rng.uniform(-1, 1)
+            v = z + rng.uniform(-3, 3)
+            h = rng.uniform(3, 7)
+            loft(u, 0.48, v, 0.13, h, 0.13, "5f9450", 0.59, 6)
+            for dy in [0.53, 0.76, 0.96]:
+                loft(u, dy * h, v, 0.18, 0.084, 0.18, "9aae4b", n=6)
+                loft(u, dy * h + 0.07, v, 1.34, 0.51, 0.51, "538849", 0.18, 6, j + dy)
+        finish("Bambú")

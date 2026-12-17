@@ -1,3 +1,4 @@
+import { costumes } from "./physics/cast";
 import { VillageLife, walking } from "./physics/life";
 let life: VillageLife | undefined;
 import { village, exploring } from "./physics/village";
@@ -283,6 +284,7 @@ play.onclick = () => {
         f.rig.root.visible = false;
         f.aura.visible = false;
       }
+    life?.start(player);
     camera.clearViewOffset();
     player.rig.root.rotation.y = Math.PI;
     preview.hidden =
@@ -398,7 +400,7 @@ function setupArts() {
     b.onclick = () => pick(id);
     lineup.append(b);
   });
-  pick(0);
+  pick(life?.campaign.save.hero ?? 0);
   let scrollAt = 0;
   window.addEventListener(
     "wheel",
@@ -458,6 +460,7 @@ function loadArts() {
   }
   select(player.element);
 }
+const stride = new V();
 function step() {
   if (!running) return;
   impact.freeze = Math.max(0, impact.freeze - dt);
@@ -465,7 +468,11 @@ function step() {
 
   time += dt;
   ring();
-  if (life?.tick(player, input, view, dt)) return;
+  if (life?.tick(player, input, view, dt)) {
+    stride.setScalar(0);
+    return;
+  }
+  if (life && input.edges.has("KeyZ")) player.strolling = !player.strolling;
   const p = player.p,
     keys = input.edges,
     d = input.move(),
@@ -622,6 +629,19 @@ function step() {
     keys.has("KeyC")
   )
     chargeTimer = 0;
+  if (life) {
+    const direct =
+      player.wall ||
+      player.action ||
+      player.hurt > 0 ||
+      keys.has("KeyF") ||
+      input.down("ShiftLeft") ||
+      input.down("ShiftRight");
+    if (direct) stride.copy(d);
+    else stride.lerp(d, 1 - Math.exp(-(d.lengthSq() ? 19 : 29) * dt));
+    if (stride.lengthSq() < 0.002) stride.setScalar(0);
+    d.copy(stride);
+  }
   player.move(
     d,
     !player.guarding && (input.down("ShiftLeft") || input.down("ShiftRight")),
@@ -803,7 +823,7 @@ function draw(delta: number, alpha = 1) {
           Math.sin(angle - root.rotation.y),
           Math.cos(angle - root.rotation.y),
         ) *
-        (1 - Math.exp(-22 * dtAnim));
+        (1 - Math.exp(-(life && f === player && !f.action ? 15 : 22) * dtAnim));
       let action = f.guarding ? "block" : f.action,
         phase = f.poseTime;
       if (!action && f.hurt <= 0 && f.rig.avatar) {
@@ -932,10 +952,17 @@ async function init() {
       return null;
     }),
     exploring ? walking().catch(() => undefined) : undefined,
+    exploring ? costumes() : undefined,
   ]);
   spawns.forEach(([x, z], id) => {
     const f = new Fighter(id, x, z);
-    if (data) f.rig.useAvatar(new Avatar(data, id));
+    if (data)
+      f.rig.useAvatar(
+        new Avatar(
+          walk ? { ...data, animations: [...data.animations, ...walk] } : data,
+          id,
+        ),
+      );
     if (!context) {
       const shadow = new T.Mesh(
         shadowShape,
@@ -963,13 +990,13 @@ async function init() {
   ring();
   draw(0.016);
   el("mode").textContent =
-    (exploring ? "Aldea viva" : "Battle Royale · 1 vs. 5") +
+    (exploring ? "Campaña ninja" : "Battle Royale · 1 vs. 5") +
     (context ? "" : " · Modo compatible") +
-    " · 2.5";
+    " · 2.6";
   if (village) el("title").textContent = "Aldea Kasumi";
   if (exploring)
     el("story").textContent =
-      "B · Entrar o salir　H · Hablar o usar　M · Mapa　N · Destino";
+      "L · Misión　I · Diario　B · Entrar o salir　H · Hablar　Z · Pasear";
   el("routes").innerHTML =
     (exploring ? "" : '<a href="?map=aldea">Explorar aldea</a>') +
     (exploring || !village
