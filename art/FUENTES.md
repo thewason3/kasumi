@@ -6,4 +6,4 @@ La [malla base](https://github.com/makehumancommunity/makehuman/blob/master/make
 
 ## Regeneración
 
-Desde la raíz, ejecuta el generador de Blender descrito en README.md. Con el servidor de Vite en el puerto 5173, ejecuta `python3 tools/export.py` con Playwright y Chromium instalados. Después, `blender -b --factory-startup --python-exit-code 1 -P tools/individual.py` guarda las copias editables con la escala y los colores del juego. Estos pasos reemplazan las copias de trabajo en art/personajes. Guarda los cambios manuales antes de regenerar.
+Desde la raíz, ejecuta el exportador de Blender descrito en README.md. Con el servidor de Vite en el puerto 5173, ejecuta `python3 tools/export.py` con Playwright y Chromium instalados. Después, `blender -b --factory-startup --python-exit-code 1 -P tools/individual.py` guarda las copias editables con la escala y los colores del juego. Estos pasos reemplazan las copias de trabajo en art/personajes. Guarda los cambios manuales antes de regenerar.

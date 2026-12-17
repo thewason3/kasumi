@@ -10,7 +10,7 @@ import { ninjas } from "../combat/ninjas";
 const loader = new GLTFLoader();
 export async function roster() {
   const data = await loader.loadAsync(
-    import.meta.env.BASE_URL + "models/kasumi.glb?v=2.3",
+    import.meta.env.BASE_URL + "models/kasumi.glb?v=2.3.1",
   );
   for (const clip of data.animations) clip.optimize();
   return data;
@@ -20,17 +20,17 @@ const base = [
   0xffbc91,
 ];
 const colors = [
-  [0x9c3033, 0x61232c, 0xaa6a48, 0x27303c, 0x516176, 0, 0, 0xdca07d],
-  [0x664f77, 0x41334f, 0xaa6a48, 0x322d39, 0x655a66, 0, 0, 0xd2a283],
-  [0x9a522d, 0x66381e, 0xaa6a48, 0x463932, 0x785746, 0, 0, 0x955835],
-  [0x1b6166, 0x174245, 0xaa6a48, 0x223a42, 0x43616b, 0, 0, 0xc28a6c],
-  [0x912e51, 0x5e2737, 0xaa6a48, 0x382637, 0x735462, 0, 0, 0xe4aa8d],
-  [0x657143, 0x363f27, 0xaa6a48, 0x303931, 0x505c4a, 0, 0, 0xaf7553],
+  [0x654e95, 0x372f5a, 0xaa6a48, 0x5e6185, 0xacafd5, 0, 0, 0xdca07d],
+  [0xb12837, 0x781927, 0xaa6a48, 0x202740, 0x4e526f, 0, 0, 0xd2a283],
+  [0xb79046, 0x544a24, 0xaa6a48, 0x455743, 0x758760, 0, 0, 0x955835],
+  [0x7688ba, 0x43537c, 0xaa6a48, 0x313754, 0xa2aed2, 0, 0, 0xc28a6c],
+  [0x65864c, 0x405335, 0xaa6a48, 0x293e37, 0x628476, 0, 0, 0xe4aa8d],
+  [0xc74738, 0x8a2f32, 0xaa6a48, 0x242a3a, 0x535e78, 0, 0, 0xaf7553],
 ];
-const fabric = new T.MeshStandardMaterial({ roughness: 0.78, metalness: 0.04 });
-fabric.vertexColors = true;
-fabric.flatShading = false;
-fabric.side = T.DoubleSide;
+const fabric = new T.MeshToonMaterial({
+  vertexColors: true,
+  side: T.DoubleSide,
+});
 function paint(mesh: T.SkinnedMesh, id: number) {
   const g = mesh.geometry.clone();
   const col = g.getAttribute("color");

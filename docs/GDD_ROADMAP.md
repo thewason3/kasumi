@@ -53,3 +53,24 @@ No acumular multiplicadores iguales. Medir adopción, muertes durante desvío y 
 5. **Red y lanzamiento.** Simulación autoritativa en servidor, comandos numerados, predicción local, reconciliación e interpolación remota. Validar recompensas en servidor. Probar 120 ms de latencia, pérdida del 3 %, reconexión, accesibilidad y equilibrio antes de publicar.
 
 Mantener el orden entrada → IA → acciones → paso físico → resolución → presentación. Los clips nunca deciden daño. Para F2 empezar con pruebas de regresión de coste, instante de salida y radio de Katon, luego sustituir su lógica por datos y añadir una escuela por iteración.
+
+## Estudio visual 2.3.1 y continuidad para la aldea
+
+Las fichas usan tres referencias de clan para organizar los diseños originales. Las parejas se eligieron para este juego y no constituyen parentescos oficiales. Las afinidades siguen siendo individuales. Ninguna selección añade técnicas hereditarias.
+
+| Referencia | Figuras de Kasumi | Lenguaje visual del juego |
+|---|---|---|
+| Hyūga | Kasumi y Sora | Mirada despejada, gamas lavanda y azul, siluetas diferenciadas por coleta o capucha |
+| Uchiha | Rei y Ren | Contraste rojo y azul oscuro, cuello alto, máscara o cabello recogido |
+| Nara | Akio y Yume | Verde oliva, bolsillos y correas visibles, cabello corto o largo |
+
+### Referencias consultadas
+
+- [Directorio oficial NARUTOP99](https://narutop99.naruto-official.com/en/) para nombres y comparación del reparto.
+- [Naruto](https://naruto-official.com/en/anime/naruto1) para la aldea, la aspiración de ascenso, los equipos de tres con un instructor y el punto de partida de las misiones.
+- [Shippuden](https://naruto-official.com/en/anime/naruto2) para siluetas de mayor edad, bloques de color y lectura del grupo en combate.
+- [Boruto](https://naruto-official.com/en/anime/boruto) para la transición generacional y el contraste de vestuario con el futuro entorno moderno.
+
+### Criterios para la futura campaña
+
+Distinguir clan, equipo y rango en los datos de partida. Una misión debe conservar al instructor, los compañeros, el objetivo y la condición de regreso aunque el grupo cambie de zona. Antes de construir la aldea, comprobar a pie el recorrido entre academia, punto de asignación, puerta y zona de entrenamiento. Reservar las azoteas para atajos y probar si se puede volver al suelo sin quedar atrapado. La campaña y la aldea todavía no están implementadas.

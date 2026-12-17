@@ -5,16 +5,16 @@ import { ninjas } from "../src/combat/ninjas";
 const data = await roster();
 const scene = new T.Scene();
 const lights = [
-  [1, 2, 3, 2.2, 0xffe6c9],
-  [-2, 1, -1, 4.3, 0xb7e2ff],
-  [1, 2, -2, 3, 0xffd79e],
+  [-2.4, 3, 2.95, 1.55, 0xffe6c9],
+  [2, 1, -2, 1.25, 0xb7e2ff],
+  [-1, 2, -3, 1.65, 0xffd79e],
 ];
 for (const [x, y, z, intensity, color] of lights) {
   const l = new T.DirectionalLight(color, intensity);
   l.position.set(x, y, z);
   scene.add(l);
 }
-scene.add(new T.HemisphereLight(0xfffaff, 0xc1cffe, 1.6));
+scene.add(new T.HemisphereLight(0xfffaff, 0xc1cffe, 1.08));
 const renderers = ["face", "full"].map((id) => {
   const r = new T.WebGLRenderer({
     canvas: document.getElementById(id) as HTMLCanvasElement,
@@ -29,13 +29,15 @@ const renderers = ["face", "full"].map((id) => {
 let model: T.Object3D;
 async function show(id: number) {
   const n = ninjas[id];
+  document.querySelector("header b")!.textContent =
+    "REF. · " + n.clan.toUpperCase();
   const tone = [
-    "#ff785a",
-    "#ce9aff",
-    "#ffb950",
-    "#56eddb",
-    "#ff88bf",
-    "#ccf770",
+    "#c6adff",
+    "#ff6157",
+    "#d6b959",
+    "#95c5ff",
+    "#a5d874",
+    "#ff966b",
   ][id];
   document.body.style.setProperty("--tone", tone);
   document.body.style.setProperty("--glow", tone + "65");
@@ -50,7 +52,7 @@ async function show(id: number) {
   scene.add(model);
   a.update(0.12, 0, false, false, "idle", 0.08, false, 0, 0, false);
   for (const [j, r] of renderers.entries()) {
-    const scale = j ? 392 : 1570;
+    const scale = j ? 392 : 1620;
     const cam = new T.OrthographicCamera(
       -480 / scale,
       480 / scale,
@@ -60,7 +62,7 @@ async function show(id: number) {
       20,
     );
     cam.position.set(0, 0, 5);
-    model.rotation.y = j ? -0.52 : 0.32;
+    model.rotation.y = j ? -0.52 : 0.44;
     model.position.set(
       (j ? 258 : -190) / scale,
       j ? -0.92 : -1.62 * n.height + 0.016,
@@ -72,6 +74,15 @@ async function show(id: number) {
 }
 async function exportModel(id: number) {
   const a = new Avatar(data, id);
+  // El formato glTF usa materiales PBR estándar.
+  a.scene.traverse((o) => {
+    if (o instanceof T.SkinnedMesh)
+      o.material = new T.MeshStandardMaterial({
+        roughness: 0.85,
+        vertexColors: true,
+        side: T.DoubleSide,
+      });
+  });
   a.scene.position.set(0, 0, 0);
   const parent = new T.Group();
   parent.name = ninjas[id].name;

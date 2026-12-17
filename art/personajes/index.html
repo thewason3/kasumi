@@ -80,13 +80,71 @@
       color: #a8b5c7;
       font-size: 14px;
     }
+    #filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 9px;
+      margin-bottom: 26px;
+    }
+    button {
+      background: #172941;
+      border: 1px solid #37516b;
+      color: #f2f4fa;
+      font: 600 15px Arial;
+      padding: 10px 19px;
+      cursor: pointer;
+      border-radius: 4px;
+    }
+    button:hover,
+    button:focus-visible {
+      border-color: #ffd98e;
+    }
+    button[aria-pressed="true"] {
+      color: #142138;
+      background: #ffcd7d;
+      border-color: #ffcd7d;
+    }
+    .clan {
+      grid-column: 1/-1;
+      margin: 8px 0 -12px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      font-size: 24px;
+    }
+    .clan:after {
+      content: "";
+      height: 1px;
+      background: #405571;
+      flex: 1;
+    }
+    main {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    body {
+      max-width: 1170px;
+    }
+    [hidden] {
+      display: none;
+    }
+    @media (max-width: 700px) {
+      main {
+        grid-template-columns: 1fr;
+        gap: 19px;
+      }
+      button {
+        padding: 9px 12px;
+      }
+    }
   </style>
-  <header><b>KASUMI / 2.3</b><a href="../../">Entrar al valle →</a></header>
+  <header><b>KASUMI / 2.3.1</b><a href="../../">Entrar al valle →</a></header>
   <h1>Los seis ninjas</h1>
   <p>
-    Abre un retrato para ampliarlo. Cada modelo incluye 22 animaciones. Descarga
-    el archivo de Blender para editarlo o el GLB para usarlo en otro proyecto.
+    Diseños originales de Kasumi agrupados por el clan que inspira su estilo.
+    Estas asociaciones no forman parte de la historia oficial de Naruto. Abre un
+    retrato para ampliarlo o descarga el modelo con sus 22 animaciones.
   </p>
+  <div id="filters" role="group" aria-label="Filtrar por clan"></div>
   <main></main>
   <footer>
     Rostros adaptados de la malla hm08 de
@@ -97,26 +155,51 @@
     >
   </footer>
   <script>
-    for (const name of ["Kasumi", "Rei", "Akio", "Sora", "Yume", "Ren"]) {
-      const file = name + "/" + name;
-      const card = document.createElement("article");
-      card.innerHTML =
-        '<a href="' +
-        file +
-        '.jpg"><img src="' +
-        file +
-        '.jpg" alt="Retrato y modelo de ' +
-        name +
-        '" width="1440" height="1620"></a><nav aria-label="' +
-        name +
-        '"><a href="' +
-        file +
-        '.jpg" download>Foto ↓</a><a href="' +
-        file +
-        '.blend" download>Blender ↓</a><a href="' +
-        file +
-        '.glb" download>GLB ↓</a></nav>';
-      document.querySelector("main").append(card);
+    const clans = {
+      Hyūga: ["Kasumi", "Sora"],
+      Uchiha: ["Rei", "Ren"],
+      Nara: ["Akio", "Yume"],
+    };
+    for (const label of ["Todos", ...Object.keys(clans)]) {
+      const button = document.createElement("button");
+      button.textContent = label;
+      button.setAttribute("aria-pressed", String(label === "Todos"));
+      button.onclick = () => {
+        for (const b of document.querySelectorAll("#filters button"))
+          b.setAttribute("aria-pressed", String(button === b));
+        for (const item of document.querySelector("main").children)
+          item.hidden = label !== "Todos" && item.dataset.clan !== label;
+      };
+      document.querySelector("#filters").append(button);
+    }
+    for (const [clan, members] of Object.entries(clans)) {
+      const heading = document.createElement("h2");
+      heading.className = "clan";
+      heading.dataset.clan = clan;
+      heading.textContent = clan;
+      document.querySelector("main").append(heading);
+      for (const name of members) {
+        const file = name + "/" + name;
+        const card = document.createElement("article");
+        card.dataset.clan = clan;
+        card.innerHTML =
+          '<a href="' +
+          file +
+          '.jpg?v=231"><img src="' +
+          file +
+          '.jpg?v=231" alt="Retrato y modelo de ' +
+          name +
+          '" width="1440" height="1620"></a><nav aria-label="' +
+          name +
+          '"><a href="' +
+          file +
+          '.jpg?v=231" download>Foto ↓</a><a href="' +
+          file +
+          '.blend?v=231" download>Blender ↓</a><a href="' +
+          file +
+          '.glb?v=231" download>GLB ↓</a></nav>';
+        document.querySelector("main").append(card);
+      }
     }
   </script>
 </html>

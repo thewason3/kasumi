@@ -3,7 +3,7 @@
 
 Juego local para un jugador con teclado y ratón. Si WebGL 2 no está disponible se activa el renderizado por CPU. Usa un navegador de escritorio con aceleración gráfica. Personajes, escenarios y sonidos generados por código. No requiere servicios de terceros durante la partida.
 
-## Versión 2.3 · Los seis ninjas
+## Versión 2.3.1 · Los seis ninjas
 
 [Galería y descargas](https://thewason3.github.io/kasumi/art/personajes/) · [Archivos por personaje](art/personajes/) · [Fuentes y licencia de la base anatómica](art/FUENTES.md)
 
@@ -52,10 +52,10 @@ Arrastra al personaje en la portada para girarlo. Pulsa **Ver taijutsu** para re
 
 Los seis luchadores comparten un esqueleto y tienen rostros, peinados, proporciones y colores propios. Cada uno tiene su propia pose. Hay 22 animaciones para desplazamiento, salto, escalada, aterrizaje, guardia, ataques, carga y reacción al daño. En modo compatible, los rivales a 20 m o más usan el modelo simplificado para reducir el trabajo de la CPU.
 
-El [archivo editable de Blender](art/Kasumi.blend) incluye la malla, el esqueleto y las acciones. El navegador descarga [un único GLB](public/models/kasumi.glb). Para regenerar ambos archivos desde la raíz, usa Blender 4.3.2 y ejecuta el comando siguiente. Guarda antes una copia de las ediciones manuales porque el proceso sobrescribe ambos archivos.
+El [archivo editable de Blender](art/Kasumi.blend) incluye la malla, el esqueleto y las acciones. El navegador descarga [un único GLB](public/models/kasumi.glb). La versión 2.3.1 se editó en la interfaz de Blender. La escena maestra es la fuente de la geometría actual. Para exportar el GLB desde la raíz usa Blender 4.3.2. El generador histórico de la 2.3 sobrescribiría las modificaciones manuales.
 
 ```sh
-blender --background --factory-startup --python-exit-code 1 --python art/kasumi.py
+blender --background art/Kasumi.blend --python-exit-code 1 --python tools/export_master.py
 ```
 
 ## Arranque

@@ -369,13 +369,15 @@ function setupArts() {
     Array.from(lineup.children).forEach((b, i) =>
       b.setAttribute("aria-pressed", String(i === id)),
     );
-    el("hero").textContent = el("portrait").textContent = player.ninja.name;
+    el("hero").textContent = player.ninja.name;
+    el("portrait").textContent = player.ninja.name + " · " + player.ninja.clan;
     demo = Infinity;
     loadArts();
   }
   ninjas.forEach(({ name }, id) => {
     const b = document.createElement("button");
     b.textContent = name;
+    b.title = "Referencia de clan · " + ninjas[id].clan;
     b.onclick = () => pick(id);
     lineup.append(b);
   });
@@ -801,7 +803,8 @@ function draw(delta: number, alpha = 1) {
           el("portrait").textContent = moves[idx].name;
         } else {
           demo = Infinity;
-          el("portrait").textContent = player.ninja.name;
+          el("portrait").textContent =
+            player.ninja.name + " · " + player.ninja.clan;
         }
       }
       f.rig.update(
@@ -935,7 +938,7 @@ async function init() {
   ring();
   draw(0.016);
   if (!context)
-    el("mode").textContent = "Battle Royale · Modo compatible · 2.3";
+    el("mode").textContent = "Battle Royale · Modo compatible · 2.3.1";
   combo.hidden = !data;
   play.disabled = false;
   play.textContent = "Entrar al valle　→";
