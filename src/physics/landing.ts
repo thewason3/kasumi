@@ -8,6 +8,26 @@ const height = halfSegment * 2 + diameter;
 const down = new V(0, -1, 0);
 type Actor = { body: RigidBody; hp: number; id: number };
 
+// Un fotograma de caída puede recorrer más que el radio de la cápsula.
+// Comprobar los pies también en la posición horizontal prevista, antes de Rapier.
+export function limitFall(
+  p: InstanceType<typeof V>,
+  vel: InstanceType<typeof V>,
+  dt: number,
+) {
+  if (vel.y >= -2) return;
+  const feet = halfSegment + radius;
+  const travel = -vel.y * dt;
+  const next = p.clone().addScaledVector(vel, dt).setY(p.y);
+  for (const from of [p, next]) {
+    const floor = ray(from, down, feet + travel + 0.025);
+    if (!floor || floor.normal.y < 0.45 || floor.timeOfImpact < feet - 0.09)
+      continue;
+    const gap = Math.max(0, floor.timeOfImpact - feet - 0.005);
+    vel.y = Math.max(vel.y, -gap / dt);
+  }
+}
+
 // Después de las órdenes de movimiento y antes de Rapier, impedir que el
 // controlador vuelva a anular el deslizamiento sobre una cabeza redondeada.
 export function separateLandings(fighters: Actor[], dt: number) {

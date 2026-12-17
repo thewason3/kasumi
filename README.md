@@ -3,7 +3,9 @@
 
 Juego local para un jugador con teclado y ratón. Si WebGL 2 no está disponible se activa el renderizado por CPU. Usa un navegador de escritorio con aceleración gráfica. Personajes, escenarios y sonidos generados por código. No requiere servicios de terceros durante la partida.
 
-## Versión 2.2 · Movimiento y rivales
+## Versión 2.2.1 · Movimiento y rivales
+
+Para subir a un árbol, mantén Shift y avanza hacia el tronco. Al coronarlo, suelta las teclas para quedarte en el disco de madera. Las ramas y hojas son decorativas. Si una viga impide subir, suelta Shift y cambia de ruta.
 
 Mantén Shift al avanzar para cruzar el río sobre la superficie. Se necesitan 6 puntos de chakra para empezar y se consumen 17 por segundo. Si te quedas sin chakra o sueltas Shift, pasas a vadear y puedes volver a la orilla. El puente sigue siendo una ruta sin coste.
 

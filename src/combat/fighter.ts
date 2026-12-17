@@ -1,9 +1,16 @@
 import { Traversal } from "../physics/traversal";
-import { halfSegment, radius } from "../physics/landing";
+import { halfSegment, radius, limitFall } from "../physics/landing";
 import { sound, rush } from "../engine/sound";
 import * as T from "three";
 import R from "@dimforge/rapier3d-compat";
-import { world, scene, V, ray, height } from "../physics/world";
+import {
+  world,
+  scene,
+  V,
+  ray,
+  height,
+  trunkByCollider,
+} from "../physics/world";
 import { Rig } from "../animation/rig";
 import { arts, clearElements, release, updateElements } from "./elements";
 import { burst, ripple } from "./effects";
@@ -38,6 +45,7 @@ export class Fighter {
   speed = 0;
   travel = new Traversal();
   ground = false;
+  onTree = false;
   wall = false;
   charge = false;
   focus = 0;
@@ -126,13 +134,14 @@ export class Fighter {
     const p = this.p,
       v = this.body.linvel();
     const tr = this.travel;
+    tr.tick(dt, sprint);
     if (
       this.hurt > 0 ||
       this.action ||
       this.guarding ||
       dash ||
       charge ||
-      !sprint
+      (!sprint && !tr.mounting)
     )
       tr.cancel();
     tr.steer(p, d, dt);
@@ -153,6 +162,8 @@ export class Fighter {
     this.ground =
       (!!floor && floor.normal.y > 0.5 && v.y < 2 && v.y > -5) ||
       (tr.water && p.y > 0.79);
+    this.onTree =
+      this.ground && !!floor && trunkByCollider.has(floor.collider.handle);
     if (tr.water) this.chakra = Math.max(0, this.chakra - 17 * dt);
     if (this.ground) this.jumps = 0;
     this.charge = charge && !this.guarding && !this.action && this.hurt <= 0;
@@ -172,9 +183,10 @@ export class Fighter {
     // Dos sondas laterales cubren juntas estrechas entre tramos de muro.
     const side = new V(-d.z, 0, d.x);
     const hit =
+      tr.canGrip &&
       sprint &&
       d.lengthSq() &&
-      this.chakra > 1 &&
+      this.chakra > (this.wall ? 1 : 5) &&
       !this.charge &&
       !this.action &&
       !this.guarding &&
@@ -185,8 +197,18 @@ export class Fighter {
           ray(p.clone().addScaledVector(side, -0.14), d, 0.8))
         : null;
     const climbing = this.wall;
-    this.wall = !!hit && Math.abs(hit.normal.y) < 0.32 && v.y < 9;
-    if (this.wall && hit) tr.grip(new V().copy(hit.normal));
+    const tree = hit ? trunkByCollider.get(hit.collider.handle) : undefined;
+    const normal = hit ? new V().copy(hit.normal) : undefined;
+    this.wall =
+      !!hit &&
+      !!normal &&
+      Math.abs(normal.y) < 0.32 &&
+      normal.dot(d) < -0.15 &&
+      v.y < 9 &&
+      tr.climb(p, tree, normal, dt, hit.collider.handle);
+    if (climbing && !this.wall && v.y > 0 && !jump) tr.crest(p);
+    if (climbing && this.chakra <= 1) tr.release();
+    if (this.wall && tree) d.copy(tree.base).sub(p).setY(0).normalize();
     if (this.wall) {
       this.chakra -= dt * 19;
       this.jumps = 1;
@@ -210,6 +232,7 @@ export class Fighter {
     if (
       climbing &&
       !this.wall &&
+      tr.canGrip &&
       sprint &&
       v.y > 0 &&
       !this.action &&
@@ -319,10 +342,28 @@ export class Fighter {
       }
     }
     vel.y = rushing ? 1 : vy;
+    if (this.wall && tree && normal) {
+      // La presión horizontal no debe frenar el ascenso por rozamiento.
+      vel.x *= 0.23;
+      vel.z *= 0.23;
+    }
+    if (
+      climbing &&
+      !this.wall &&
+      !tr.canGrip &&
+      !tr.mounting &&
+      normal &&
+      !rushing &&
+      !jump
+    ) {
+      vel.copy(normal).setY(-2).multiplyScalar(2);
+    }
+    if (tr.mounting) tr.mount(p, vel, d);
     vel.add(this.push);
     this.push.multiplyScalar(0.82);
     if (Math.hypot(p.x, p.z) > 73)
       vel.addScaledVector(new V(-p.x, 0, -p.z).normalize(), 17);
+    limitFall(p, vel, dt);
     this.body.setLinvel(vel, true);
     this.advance();
   }

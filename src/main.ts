@@ -9,6 +9,7 @@ let syncRigs: () => void;
 import * as T from "three";
 import {
   createWorld,
+  clearCanopy,
   scene,
   world,
   V,
@@ -649,21 +650,23 @@ function hud() {
               ? guide + " Árbol · Espacio"
               : "Espacio · Rebote"
             : "Ascenso · Chakra ↓"
-          : player.travel.water
-            ? "Carrera sobre el agua · Chakra ↓"
-            : player.travel.wading
-              ? "Vadeo · Shift con 6 de chakra"
-              : player.charge
-                ? player.focus === 1 &&
-                  player.chakra >= art.cost + 15 &&
-                  !player.cd.cast
-                  ? "E · " + art.name + " potenciado"
-                  : "Concentrando chakra  " +
-                    Math.floor(player.focus * 100) +
-                    "%"
-                : relic.visible
-                  ? arrow + "  Pergamino secreto"
-                  : "",
+          : player.onTree
+            ? "Copa · Espacio para saltar"
+            : player.travel.water
+              ? "Carrera sobre el agua · Chakra ↓"
+              : player.travel.wading
+                ? "Vadeo · Shift con 6 de chakra"
+                : player.charge
+                  ? player.focus === 1 &&
+                    player.chakra >= art.cost + 15 &&
+                    !player.cd.cast
+                    ? "E · " + art.name + " potenciado"
+                    : "Concentrando chakra  " +
+                      Math.floor(player.focus * 100) +
+                      "%"
+                  : relic.visible
+                    ? arrow + "  Pergamino secreto"
+                    : "",
   );
   const punching = player.action.startsWith("strike");
   write(
@@ -833,6 +836,7 @@ function draw(delta: number, alpha = 1) {
     hud();
     feedback(view, delta, lock);
   }
+  clearCanopy(player.p, camera.position);
   renderer.render(scene, camera);
 }
 async function init() {
@@ -872,7 +876,7 @@ async function init() {
   ring();
   draw(0.016);
   if (!context)
-    el("mode").textContent = "Battle Royale · Modo compatible · 2.2";
+    el("mode").textContent = "Battle Royale · Modo compatible · 2.2.1";
   combo.hidden = !data;
   play.disabled = false;
   play.textContent = "Entrar al valle　→";

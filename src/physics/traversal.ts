@@ -1,5 +1,5 @@
 import type { Vector3 } from "three";
-import { V, ray, river, height, trees } from "./world";
+import { V, ray, river, height, trees, type Tree } from "./world";
 import { burst, ripple } from "../combat/effects";
 import { sound } from "../engine/sound";
 
@@ -28,6 +28,85 @@ export class Traversal {
   private wake = 0;
   private surface = false;
   private contact = 0;
+  private blocked = 0;
+  private obstacle?: number;
+  private stall = 0;
+  private top?: Tree;
+  private lift = 0;
+  private highPoint = 0;
+  get mounting() {
+    return this.lift > 0;
+  }
+  get canGrip() {
+    return this.blocked <= 0 && !this.mounting;
+  }
+  // Soltar la pared bajo un saliente. El tiempo de espera impide volver a
+  // agarrarse al mismo punto durante la caída o al agotar el chakra.
+  release() {
+    this.cancel();
+    this.blocked = 0.75;
+  }
+  tick(dt: number, sprint: boolean) {
+    if (!sprint) this.obstacle = undefined;
+    this.blocked -= dt;
+    this.lift -= dt;
+  }
+  climb(
+    p: Vector3,
+    tree: Tree | undefined,
+    normal: Vector3,
+    dt: number,
+    handle: number,
+  ) {
+    if (handle === this.obstacle) return false;
+    this.obstacle = undefined;
+    // El contacto bajo una cornisa puede oscilar varios centímetros.
+    // Solo cuenta el avance neto desde la última altura alcanzada.
+    if (this.contact > 0 && p.y < this.highPoint + 0.08) this.stall += dt;
+    else {
+      this.stall = 0;
+      this.highPoint = p.y;
+    }
+    if (this.stall > 0.16 || ray(p, up, 0.98)) {
+      this.obstacle = handle;
+      this.release();
+      return false;
+    }
+    this.grip(normal);
+    this.top = tree;
+    return true;
+  }
+  crest(p: Vector3) {
+    if (
+      !this.top ||
+      this.contact <= 0 ||
+      p.y < this.top.top - 0.12 ||
+      !this.canGrip
+    )
+      return;
+    this.lift = 0.56;
+    this.catchTime = this.flight = this.contact = 0;
+  }
+  mount(p: Vector3, vel: Vector3, d: Vector3) {
+    if (!this.mounting || !this.top) return;
+    const toward = this.top.base.clone().sub(p).setY(0);
+    const gap = toward.length();
+    if (toward.dot(d) < -0.2) {
+      this.cancel();
+      return;
+    }
+    if (gap < 0.22) {
+      vel.x = vel.z = 0;
+      return;
+    }
+    const rise = this.top.top + 0.93 - p.y;
+    vel.copy(toward).multiplyScalar(Math.min(10, 7 / gap));
+    if (rise > 0.04) {
+      vel.x *= 0.07;
+      vel.z *= 0.07;
+      vel.y = Math.min(8, rise * 60);
+    } else vel.y = Math.min(0, vel.y);
+  }
   private normal = new V();
   private flight = 0;
   private catchTime = 0;
@@ -46,7 +125,8 @@ export class Traversal {
     return this.contact > 0;
   }
   cancel() {
-    this.contact = this.flight = this.catchTime = 0;
+    this.contact = this.flight = this.catchTime = this.lift = this.stall = 0;
+    this.top = undefined;
     this.goal = undefined;
   }
   surfaceStep(
@@ -105,6 +185,7 @@ export class Traversal {
     return nextTree(p, this.normal, look);
   }
   spring(p: Vector3, look: Vector3, local: boolean) {
+    this.top = undefined;
     this.goal = this.destination(p, look);
     this.heading.copy(
       this.goal ? this.goal.clone().sub(p).normalize() : this.normal,

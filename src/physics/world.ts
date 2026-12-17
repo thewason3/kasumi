@@ -39,7 +39,9 @@ export function rand() {
   seed = (seed * 16807) % 2147483647;
   return seed / 2147483647;
 }
-export const trees: { base: T.Vector3; r: number; top: number }[] = [];
+export type Tree = { base: T.Vector3; r: number; top: number };
+export const trees: Tree[] = [];
+export const trunkByCollider = new Map<number, Tree>();
 export const trunks: T.Vector3[] = [];
 export const sun = new T.DirectionalLight(0xffebba, 2.25);
 export const spawns = [
@@ -102,7 +104,15 @@ export async function createWorld() {
   );
   ground.receiveShadow = true;
   scene.add(ground);
-  world.createCollider(R.ColliderDesc.heightfield(n, n, H, new V(n, 1, n)));
+  world.createCollider(
+    R.ColliderDesc.heightfield(
+      n,
+      n,
+      H,
+      new V(n, 1, n),
+      R.HeightFieldFlags.FIX_INTERNAL_EDGES,
+    ),
+  );
   const w = new T.PlaneGeometry(11, 160, 1, 160).rotateX(-Math.PI / 2);
   for (let i = 0; i < w.attributes.position.count; i++)
     w.attributes.position.setX(
@@ -112,6 +122,8 @@ export async function createWorld() {
   scene.add(new T.Mesh(w, field("river")));
   const shapes = {
     rock: new T.DodecahedronGeometry(1, 0),
+    crown: new T.DodecahedronGeometry(1, 0),
+    top: new T.CylinderGeometry(1, 1, 1, 16),
     wood: new T.CylinderGeometry(0.8, 1, 1, 10),
     box: new T.BoxGeometry(),
     leaf: new T.ConeGeometry(1, 1, 4),
@@ -152,7 +164,9 @@ export async function createWorld() {
   ) {
     prop("box", color, x, y, z, a, b, c);
     world.createCollider(
-      R.ColliderDesc.cuboid(a / 2, b / 2, c / 2).setTranslation(x, y, z),
+      R.ColliderDesc.cuboid(a / 2, b / 2, c / 2)
+        .setFriction(0)
+        .setTranslation(x, y, z),
     );
   }
   for (let i = 0; i < 220; i++) {
@@ -169,15 +183,48 @@ export async function createWorld() {
     const r = 1 + rand() * 1.3,
       h = 8 + rand() * 8;
     trunks.push(new V(x, y, z));
-    trees.push({ base: new V(x, y, z), r: r * 0.94, top: y + h });
-    prop("wood", 0x684336, x, y + h / 2 - 1, z, r, h + 2, r);
-    world.createCollider(
-      R.ColliderDesc.cylinder(h / 2 + 1, r * 0.94).setTranslation(
-        x,
-        y + h / 2 - 1,
-        z,
-      ),
+    const tree = { base: new V(x, y, z), r: r * 0.94, top: y + h };
+    trees.push(tree);
+    // El disco de apoyo coincide con la cara superior del cilindro físico.
+    prop("top", 0x643e2b, x, tree.top - 0.14, z, tree.r, 0.28, tree.r);
+    prop(
+      "top",
+      0xffc461,
+      x,
+      tree.top - 0.074,
+      z,
+      tree.r + 0.012,
+      0.057,
+      tree.r + 0.012,
     );
+    prop("top", 0xd39357, x, tree.top, z, tree.r * 0.9, 0.014, tree.r * 0.9);
+    prop(
+      "top",
+      0x9b603c,
+      x,
+      tree.top + 0.008,
+      z,
+      tree.r * 0.62,
+      0.01,
+      tree.r * 0.62,
+    );
+    prop(
+      "top",
+      0xe3ac6b,
+      x,
+      tree.top + 0.016,
+      z,
+      tree.r * 0.55,
+      0.01,
+      tree.r * 0.55,
+    );
+    prop("wood", 0x684336, x, y + h / 2 - 1, z, r, h + 2, r);
+    const trunk = world.createCollider(
+      R.ColliderDesc.cylinder(h / 2 + 1, r * 0.94)
+        .setFriction(0)
+        .setTranslation(x, y + h / 2 - 1, z),
+    );
+    trunkByCollider.set(trunk.handle, tree);
     for (let j = 0; j < 6; j++) {
       const t = j * 1.047,
         s = Math.sin(t),
@@ -207,14 +254,14 @@ export async function createWorld() {
         t - Math.PI / 2,
       );
       prop(
-        "rock",
+        "crown",
         [0x277461, 0x599d42, 0x90bb49, 0x387f46, 0x3a8753, 0x659f3e][j],
         x + 3 * s,
-        y + h + rand() * 3,
+        y + h - 2.45 + rand() * 0.66,
         z + 3 * c,
-        4.6,
-        2.7,
-        4.7,
+        3.8,
+        1.54,
+        3.9,
         0.1,
         t,
       );
@@ -232,7 +279,11 @@ export async function createWorld() {
       continue;
     const y = height(x, z);
     prop("rock", 0x697678, x, y, z, r, r * 0.86, r, 0.15, x);
-    world.createCollider(R.ColliderDesc.ball(r * 0.83).setTranslation(x, y, z));
+    world.createCollider(
+      R.ColliderDesc.ball(r * 0.83)
+        .setFriction(0)
+        .setTranslation(x, y, z),
+    );
   }
   for (let i = 0; i < 11000; i++) {
     const x = rand() * 112 - 56,
@@ -305,10 +356,46 @@ export async function createWorld() {
         list.length,
       );
     list.forEach((v, i) => m.setMatrixAt(i, v));
+    if (type === "crown")
+      list.forEach((matrix, index) => {
+        const center = new V().setFromMatrixPosition(matrix);
+        center.y *= 2;
+        foliage.push({ mesh: m, matrix, index, center, hidden: false });
+      });
     m.name = type;
     m.receiveShadow = type !== "leaf";
     m.castShadow = type !== "leaf";
     scene.add(m);
   }
   world.step();
+}
+
+// Comprimir la copa solo si corta la línea de visión. El eje vertical
+// se amplía porque las hojas forman elipsoides bajos y anchos.
+const foliage: {
+  mesh: T.InstancedMesh;
+  matrix: T.Matrix4;
+  index: number;
+  center: T.Vector3;
+  hidden: boolean;
+}[] = [];
+const sight = new T.Line3(),
+  near = new V(),
+  small = new T.Matrix4(),
+  tiny = new V(0.001, 0.001, 0.001);
+export function clearCanopy(p: T.Vector3, eye: T.Vector3) {
+  sight.start.copy(p).setY(2 * p.y);
+  sight.end.copy(eye).setY(2 * eye.y);
+  for (const leaf of foliage) {
+    sight.closestPointToPoint(leaf.center, true, near);
+    const hidden =
+      near.distanceToSquared(leaf.center) < (leaf.hidden ? 24 : 20);
+    if (hidden === leaf.hidden) continue;
+    leaf.hidden = hidden;
+    leaf.mesh.setMatrixAt(
+      leaf.index,
+      hidden ? small.copy(leaf.matrix).scale(tiny) : leaf.matrix,
+    );
+    leaf.mesh.instanceMatrix.needsUpdate = true;
+  }
 }
