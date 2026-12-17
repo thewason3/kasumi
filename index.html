@@ -727,9 +727,113 @@
       #plan p {
         margin: 0.75em 0;
       }
+
+      #backups {
+        margin: 0 0 9px;
+        font: 12px Arial;
+        color: #ffe2ae;
+      }
+      #backups button,
+      #backups label {
+        display: inline;
+        background: none;
+        margin: 0;
+        padding: 0;
+        border: 0;
+        letter-spacing: 0;
+        font: bold 12px Arial;
+        color: #aff1eb;
+        text-decoration: underline;
+        cursor: pointer;
+        box-shadow: none;
+        transform: none;
+        text-transform: none;
+      }
+      #career,
+      #quest,
+      #reward,
+      #journal {
+        position: absolute;
+        background: #0d1b2ced;
+        padding: 9px 14px;
+        color: #fff1cf;
+        font: bold clamp(11px, 1.12vw, 15px)/1.45 Arial;
+        border-left: 3px solid #fcb254;
+      }
+      #career:empty,
+      #quest:empty,
+      #reward:empty {
+        display: none;
+      }
+      #career {
+        top: 4%;
+        left: 50%;
+        transform: translateX(-50%);
+        text-align: center;
+        border: 0;
+        border-top: 2px solid #fcb254;
+      }
+      #quest {
+        left: 3%;
+        top: calc(5% + 185px);
+        max-width: 28%;
+        border-color: #ff8966;
+      }
+      #quest small,
+      #journal b,
+      #journal small {
+        color: #ffc072;
+      }
+      #quest b {
+        color: #87e7d5;
+      }
+      #reward {
+        max-width: 45%;
+        top: 18%;
+        left: 50%;
+        transform: translateX(-50%);
+        text-align: center;
+        z-index: 5;
+      }
+      #journal {
+        left: 50%;
+        top: 49%;
+        transform: translate(-50%, -50%);
+        padding: 24px;
+        width: min(75vw, 390px);
+        z-index: 11;
+        background: #0b1b2bfa;
+      }
+      #journal h2 {
+        font: bold 20px Arial;
+        margin: 10px 0;
+      }
+      #objective {
+        position: absolute;
+        color: #ffb84e;
+        text-shadow: 0 1px 4px #000;
+        font: 24px Arial;
+        transform: translate(-50%, -100%);
+      }
+      .person {
+        font-size: 11px;
+        color: #acffe8;
+        border-color: #42cfb8;
+      }
+      @media (max-height: 600px) {
+        #quest {
+          top: calc(5% + 168px);
+        }
+        #career {
+          top: 2%;
+        }
+        #journal {
+          padding: 10px;
+        }
+      }
     </style>
-    <script type="module" crossorigin src="./assets/index-DCvbc6g2.js"></script>
-    <link rel="modulepreload" crossorigin href="./assets/graphics-De1OOrrx.js">
+    <script type="module" crossorigin src="./assets/index-CRUehac3.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/graphics-BBAkL1UU.js">
     <link rel="modulepreload" crossorigin href="./assets/physics-CKC5f6tm.js">
   </head>
   <body>
@@ -749,17 +853,28 @@
       <div id="skills"></div>
       <div hidden id="plan"></div>
       <div id="hint"></div>
+      <div id="career"></div>
+      <div id="quest"></div>
+      <div id="reward"></div>
+      <div id="objective" hidden>◆</div>
+      <div id="journal" hidden></div>
       <div id="talk"></div>
       <div id="perks"></div>
     </div>
     <div id="menu">
       <main>
-        <small id="mode">KASUMI　 /　 2.5</small>
+        <small id="mode">KASUMI　 /　 2.6</small>
         <h1>KASUMI</h1>
         <h2 id="title">Preparando escenario</h2>
         <p id="story">Elige a tu ninja y pulsa 1 o 2 para lanzar su técnica.</p>
         <div id="lineup" aria-label="Elegir ninja"></div>
         <button id="play" disabled>Cargando…</button><span id="routes"></span>
+        <div id="backups" hidden>
+          <span id="saved"></span> · <button id="download">Exportar</button> ·
+          <label
+            >Restaurar<input id="restore" type="file" accept=".json" hidden
+          /></label>
+        </div>
         <div id="schools"></div>
         <div id="schoolInfo" aria-live="polite"></div>
         <label id="mouseSettings" for="sensitivity"
