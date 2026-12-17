@@ -264,6 +264,19 @@
         transform-origin: left;
         transition: transform 0.13s;
       }
+      .enemy[data-tell]:not([data-tell=""])::before {
+        content: attr(data-tell);
+        position: absolute;
+        bottom: 100%;
+        left: 50%;
+        transform: translateX(-50%);
+        background: #112238f5;
+        color: #87f5ed;
+        padding: 3px 8px;
+        font: bold 10px Arial;
+        letter-spacing: 1px;
+        text-transform: uppercase;
+      }
       .enemy.target {
         border: 2px solid #ffd34f;
         color: #ffd34f;
@@ -573,7 +586,7 @@
         }
       }
     </style>
-    <script type="module" crossorigin src="./assets/index-dboxCk6-.js"></script>
+    <script type="module" crossorigin src="./assets/index-DUHJW8d8.js"></script>
     <link rel="modulepreload" crossorigin href="./assets/physics-CKC5f6tm.js">
     <link rel="modulepreload" crossorigin href="./assets/graphics-BxXa26Fb.js">
   </head>
@@ -596,12 +609,12 @@
     </div>
     <div id="menu">
       <main>
-        <small id="mode">Battle Royale　 /　 1 vs. 5　 /　 2.1</small>
+        <small id="mode">Battle Royale　 /　 1 vs. 5　 /　 2.2</small>
         <h1>KASUMI</h1>
         <h2 id="title">El valle del sello</h2>
         <p id="story">
-          Elige tu elemento inicial. Usa la rueda para cambiarlo o pulsa del 1
-          al 5 para lanzar una técnica.
+          Mantén Shift para correr sobre el agua o trepar. Mientras subes, pulsa
+          Espacio para saltar hacia otro tronco.
         </p>
         <button id="play" disabled>Preparando valle…</button>
         <div id="schools"></div>
@@ -624,8 +637,8 @@
           <b>E / clic central</b> Poder<br /><b>R</b> Sustitución　
           <b>Ratón / ↑↓←→</b> Cámara　 <b>Esc</b> Pausa<br /><b>T</b> Fijar o
           soltar rival　 <b>C + E</b> Poder potenciado<br /><b>Clic der. / G</b>
-          Bloquear　 <b>A o D + F</b> Esquivar<br /><b>Tab</b> Elegir poder　
-          <b>V</b> Vista libre　 <b>X</b> Autoavance
+          Bloquear　 <b>A o D + F</b> Esquivar<br /><b>Rueda / Tab</b> Elegir
+          poder　 <b>V</b> Vista libre　 <b>X</b> Autoavance
         </footer>
       </main>
       <div id="preview" title="Arrastra para girar al personaje"></div>
