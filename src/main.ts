@@ -21,6 +21,7 @@ import { clock, field, toon } from "./shaders/ink";
 import { CameraController, InputManager, loop } from "./engine/core";
 import {
   fighters,
+  moves,
   Fighter,
   resetBattle,
   impact,
@@ -52,7 +53,7 @@ const renderer = context
   input = new InputManager(),
   view = new CameraController(),
   camera = view.camera;
-let resolution = Math.min(devicePixelRatio, 1.15),
+let resolution = context ? Math.min(devicePixelRatio, 1.15) : 1,
   cost = 0,
   frames = 0;
 renderer.shadowMap.enabled = true;
@@ -247,6 +248,7 @@ combo.onclick = () => {
   demo = 0;
 };
 play.onclick = () => {
+  if (!started || finished) view.reset();
   if (!started) {
     camera.clearViewOffset();
     player.rig.root.rotation.y = Math.PI;
@@ -266,8 +268,7 @@ play.onclick = () => {
     input.yaw = 0;
     input.pitch = 0.2;
     brains = fighters.slice(1).map((f) => new Brain(f));
-    view.target.setScalar(0);
-    view.update(player.p, input, 0.1);
+    view.reset();
   }
   unlock();
   sound(330, 660, 0.3);
@@ -341,14 +342,36 @@ function step() {
     return (
       enemy.hp > 0 &&
       Math.abs(delta.y) < 1.25 &&
-      delta.length() <= 5 &&
+      distance <= 5 &&
       (enemy === lock ||
         delta.setY(0).normalize().dot(front) >
           (distance < 1.65 ? -0.36 : 0.18)) &&
       !blocked(p, enemy.p)
     );
   };
-  melee = lock && inReach(lock) ? lock : near.find(inReach);
+  const prior = player.comboTarget;
+  melee =
+    lock && inReach(lock)
+      ? lock
+      : prior && inReach(prior)
+        ? prior
+        : near.find(inReach);
+  const counter = player.counter;
+  player.counter = undefined;
+  const block =
+    input.down("guard") ||
+    keys.has("guard") ||
+    input.down("KeyG") ||
+    keys.has("KeyG");
+  player.guard(
+    block && !counter && !keys.has("KeyF") && !keys.has("Space"),
+    lock ? lock.p.sub(p).setY(0).normalize() : front,
+  );
+  if (counter?.hp && inReach(counter)) {
+    player.strike(counter, front);
+    buffer = 0;
+  }
+  if (player.guarding) buffer = 0;
   if (melee && !lock && melee.p.distanceTo(p) < 3 && player.chain > 0)
     shot.copy(melee.p.sub(origin)).normalize();
   if (keys.has("hit") || keys.has("KeyJ")) buffer = 0.23;
@@ -356,6 +379,7 @@ function step() {
   const attack = buffer > 0 || input.down("hit") || input.down("KeyJ");
   if (
     attack &&
+    !player.guarding &&
     !player.action &&
     player.hurt <= 0 &&
     !keys.has("KeyE") &&
@@ -367,26 +391,15 @@ function step() {
   if (keys.has("KeyQ")) player.start("throw", shot);
   if (keys.has("KeyE")) player.start("cast", shot);
   if (player.action === "cast" && !player.fired && lock) player.aim.copy(shot);
-  if (lock) {
-    const offset = lock.p.sub(p);
-    const yaw = Math.atan2(-offset.x, -offset.z),
-      pitch = Math.atan2(
-        1.02 - offset.y,
-        Math.max(3.4, Math.hypot(offset.x, offset.z)),
-      );
-    input.yaw +=
-      Math.atan2(Math.sin(yaw - input.yaw), Math.cos(yaw - input.yaw)) * 0.23;
-    input.pitch = T.MathUtils.damp(
-      input.pitch,
-      T.MathUtils.clamp(pitch, -0.7, 0.65),
-      13,
-      dt,
+  if (keys.has("KeyF") && !d.lengthSq()) player.dir.copy(front);
+  if (keys.has("KeyF") && input.down("KeyA") !== input.down("KeyD")) {
+    d.set(Math.cos(input.yaw), 0, -Math.sin(input.yaw)).multiplyScalar(
+      input.down("KeyD") ? 1 : -1,
     );
   }
-  if (keys.has("KeyF") && !d.lengthSq()) player.dir.copy(front);
   player.move(
     d,
-    input.down("ShiftLeft") || input.down("ShiftRight"),
+    !player.guarding && (input.down("ShiftLeft") || input.down("ShiftRight")),
     keys.has("Space"),
     keys.has("KeyF"),
     input.down("KeyC"),
@@ -478,11 +491,17 @@ function hud() {
   const punching = player.action.startsWith("strike");
   write(
     "closeHint",
-    punching
-      ? ["", "Puño derecho", "Puño izquierdo", "Patada"][player.combo]
-      : melee
-        ? "Clic izq. · Taijutsu"
-        : "",
+    player.defending > 0 && player.action
+      ? "Contraataque"
+      : player.guarding
+        ? player.defending > 0
+          ? "Bloqueo · Daño reducido"
+          : "Guardia"
+        : punching
+          ? player.combo + " / 6   ·   " + moves[player.combo - 1].name
+          : melee
+            ? "Clic izq. · Taijutsu"
+            : "",
   );
   el("cross").classList.toggle("ready", !!melee);
   el("flash").style.opacity = String(outside ? 0.65 : impact.flash * 3);
@@ -515,12 +534,20 @@ function draw(delta: number, alpha = 1) {
           Math.cos(angle - root.rotation.y),
         ) *
         (1 - Math.exp(-22 * dtAnim));
-      let action = f.action,
+      let action = f.guarding ? "block" : f.action,
         phase = f.poseTime;
-      if (!started && f === player && demo < 1.17) {
-        action = demo < 0.34 ? "strike1" : demo < 0.68 ? "strike2" : "strike3";
-        phase = demo < 0.68 ? (demo % 0.34) / 0.34 : (demo - 0.68) / 0.49;
-        demo += delta * 0.65;
+      if (!started && f === player && Number.isFinite(demo)) {
+        let t = demo;
+        const idx = moves.findIndex((m) => {
+          if (t < m.time) return true;
+          t -= m.time;
+          return false;
+        });
+        if (idx >= 0) {
+          action = "strike" + (idx + 1);
+          phase = t / moves[idx].time;
+          demo += delta * 0.65;
+        } else demo = Infinity;
       }
       f.rig.update(
         dtAnim,
@@ -561,15 +588,39 @@ function draw(delta: number, alpha = 1) {
   view.shake = Math.max(view.shake, impact.shake);
   impact.shake = 0;
   impact.flash = Math.max(0, impact.flash - delta);
+  // Seguimiento a frecuencia de pantalla, con la misma interpolación que los modelos.
+  if (started && lock?.hp) {
+    const offset = lock.rig.root.position.clone().sub(player.rig.root.position);
+    const yaw = Math.atan2(-offset.x, -offset.z);
+    const pitch = Math.atan2(
+      0.88 - offset.y,
+      Math.max(3.4, Math.hypot(offset.x, offset.z)),
+    );
+    const angle = Math.atan2(
+      Math.sin(yaw - input.yaw),
+      Math.cos(yaw - input.yaw),
+    );
+    const margin =
+      0.71 * (1 - T.MathUtils.smoothstep(offset.length(), 1.25, 3.6));
+    input.yaw +=
+      (angle - T.MathUtils.clamp(angle, -margin, margin)) *
+      (1 - Math.exp(-14 * delta));
+    input.pitch = T.MathUtils.damp(
+      input.pitch,
+      T.MathUtils.clamp(pitch, -0.7, 0.65),
+      11,
+      delta,
+    );
+  }
   if (started)
     view.update(
       player.rig.root.position,
       input,
       delta,
-      player.speed,
+      player.action ? 0 : player.speed,
       (!!melee &&
         melee.p.distanceTo(player.p) < 3 &&
-        (player.chain > 0 || !!lock)) ||
+        (player.chain > 0 || player.guarding || !!lock)) ||
         (!!player.opponent && player.action.startsWith("strike")),
     );
   else {
@@ -626,7 +677,7 @@ async function init() {
   ring();
   draw(0.016);
   if (!context)
-    el("mode").textContent = "Battle Royale · Modo compatible · 1.5";
+    el("mode").textContent = "Battle Royale · Modo compatible · 2.0";
   combo.hidden = !data;
   play.disabled = false;
   play.textContent = "Entrar al valle　→";
@@ -635,15 +686,22 @@ async function init() {
     if (!running) return;
     input.update(seconds);
     if (input.manual) lock = undefined;
-    if (!context) return;
     cost += seconds;
-    if (++frames === 60) {
+    if (++frames === 45) {
       const previous = resolution;
-      if (cost > 1.38) resolution = Math.max(0.65, resolution - 0.12);
-      if (cost < 1.07)
-        resolution = Math.min(devicePixelRatio, 1.15, resolution + 0.05);
+      if (cost > 0.96)
+        resolution = Math.max(context ? 0.65 : 0.78, resolution - 0.11);
+      if (cost < 0.79)
+        resolution = Math.min(
+          devicePixelRatio,
+          context ? 1.15 : 1,
+          resolution + 0.05,
+        );
       frames = cost = 0;
-      if (previous !== resolution) renderer.setPixelRatio(resolution);
+      if (previous !== resolution) {
+        renderer.setPixelRatio(resolution);
+        if (!context) renderer.setSize(innerWidth, innerHeight);
+      }
     }
   });
   if (import.meta.env.DEV)

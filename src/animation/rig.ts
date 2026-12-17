@@ -397,7 +397,7 @@ export class Rig {
         Math.PI * T.MathUtils.clamp((p - 0.13) / 0.71, 0, 1),
       ),
       wind = Math.sin(Math.PI * Math.min(1, p * 3));
-    const kick = act === "strike3",
+    const kick = act === "strike3" || act === "strike6",
       seal = act === "cast" || charge;
     this.lean = damp(
       this.lean,
@@ -426,7 +426,10 @@ export class Rig {
     this.head.rotation.x = -this.lean * 0.76;
     this.limbs.forEach(([a, e, l, k], i) => {
       const s = i * 2 - 1,
-        punch = act === (i ? "strike1" : "strike2") || (i && act === "throw");
+        punch =
+          act === (i ? "strike1" : "strike2") ||
+          act === (i ? "strike4" : "strike5") ||
+          (i && act === "throw");
       a.rotation.z = damp(a.rotation.z, s * (seal ? 0.63 : 0.19 + run * 0.12));
       a.rotation.x = damp(
         a.rotation.x,
@@ -536,7 +539,8 @@ export function batchRigs(scene: T.Scene, rigs: Rig[]) {
     }
 
   return () => {
-    for (const r of rigs) r.root.updateMatrixWorld(true);
+    for (const r of rigs)
+      if (r.hips.visible && r.root.visible) r.root.updateMatrixWorld(true);
     for (const { mesh, items } of batches) {
       let count = 0;
       for (const { rig, node } of items) {

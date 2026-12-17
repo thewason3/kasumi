@@ -9,6 +9,14 @@ import { field, toon } from "../shaders/ink";
 export const fighters: Fighter[] = [];
 export const dt = 1 / 60;
 export const duration = { dash: 1.65, throw: 1.1, cast: 4, swap: 10 };
+export const moves = [
+  { name: "Puño derecho", time: 0.28, damage: 13, push: 3.7 },
+  { name: "Puño izquierdo", time: 0.28, damage: 13, push: 3.7 },
+  { name: "Patada", time: 0.39, damage: 22, push: 15 },
+  { name: "Gancho bajo", time: 0.27, damage: 9, push: 3 },
+  { name: "Ascendente", time: 0.32, damage: 11, push: 2 },
+  { name: "Remate aéreo", time: 0.45, damage: 19, push: 24 },
+];
 export const hits: {
   victim: Fighter;
   source: Fighter;
@@ -43,10 +51,17 @@ export class Fighter {
   action = "";
   elapsed = 0;
   length = 1;
+  guarding = false;
+  parry = 0;
+  parryCooldown = 0;
+  counter?: Fighter;
+  defending = 0;
+  comboTarget?: Fighter;
   combo = 0;
   chain = 0;
   opponent?: Fighter;
   approach = 0;
+  private entryRight = new V();
   get poseTime() {
     return Math.max(
       0,
@@ -96,11 +111,15 @@ export class Fighter {
     this.inv -= dt;
     this.hurt -= dt;
     this.chain -= dt;
+    this.parry -= dt;
+    this.parryCooldown -= dt;
+    this.defending -= dt;
+    if (this.chain <= 0) this.comboTarget = undefined;
     const p = this.p,
       v = this.body.linvel();
     this.ground = !!ray(p, down, 1.04) && v.y < 2 && v.y > -5;
     if (this.ground) this.jumps = 0;
-    this.charge = charge && !this.action && this.hurt <= 0;
+    this.charge = charge && !this.guarding && !this.action && this.hurt <= 0;
     const prior = this.focus;
     this.focus = this.charge ? Math.min(1, this.focus + dt / 0.75) : 0;
     if (this.focus === 1 && prior < 1) {
@@ -113,7 +132,7 @@ export class Fighter {
     );
     if (this.charge) burst(p, 0x33ceff, 5, 0.6, 0.074, 0.65, 2.8, 0.83);
     if (this.hurt > 0) d.setScalar(0);
-    if (d.lengthSq() && !this.action) this.dir.copy(d);
+    if (d.lengthSq() && !this.action && !this.guarding) this.dir.copy(d);
     // Dos sondas laterales cubren juntas estrechas entre tramos de muro.
     const side = new V(-d.z, 0, d.x);
     const hit =
@@ -127,7 +146,15 @@ export class Fighter {
       this.chakra -= dt * 19;
       this.jumps = 1;
     }
-    if (dash && !this.cd.dash && this.hurt <= 0) {
+    if (
+      dash &&
+      !this.cd.dash &&
+      this.hurt <= 0 &&
+      (!this.action || this.action.startsWith("strike"))
+    ) {
+      this.cancelCombo();
+      this.guarding = false;
+      this.charge = false;
       if (!this.id) sound(420, 75, 0.2, 0.04, "triangle");
       this.cd.dash = duration.dash;
       this.dashDir.copy(d.lengthSq() ? d : this.dir);
@@ -146,7 +173,15 @@ export class Fighter {
       : this.wall
         ? 8
         : d.length() *
-          (this.charge ? 1.25 : this.action ? 2 : sprint ? 10 : 5.8) *
+          (this.guarding
+            ? 2.5
+            : this.charge
+              ? 1.25
+              : this.action
+                ? 2
+                : sprint
+                  ? 10
+                  : 5.8) *
           (this.buff ? 1.26 : 1);
     const vel = (rushing ? this.dashDir : d).clone().multiplyScalar(this.speed);
     if (
@@ -171,7 +206,29 @@ export class Fighter {
         if (this.poseTime <= 0.51 && !this.fired) {
           const step = Math.min(13, Math.max(0, gap - 0.89) / dt);
           vel.copy(forward).multiplyScalar(step);
-          this.speed = step;
+          // Abrir el primer paso para que el cuerpo no tape al rival en la mira.
+          if (
+            !this.id &&
+            this.combo === 1 &&
+            this.ground &&
+            gap < 2.3 &&
+            this.entryRight.lengthSq()
+          ) {
+            const lateral = forward.dot(this.entryRight);
+            const side = lateral < -0.08 ? -1 : 1;
+            const tangent = new V(forward.z, 0, -forward.x).multiplyScalar(
+              side,
+            );
+            const offset = 0.62 - Math.abs(lateral);
+            if (
+              offset > 0 &&
+              !ray(p, tangent, 0.82) &&
+              ray(p.clone().addScaledVector(tangent, 0.46), down, 1.25)
+            ) {
+              vel.addScaledVector(tangent, Math.min(5.6, offset * gap * 23));
+            }
+          }
+          this.speed = vel.length();
         } else if (gap < 1.15 && vel.dot(forward) > 0)
           vel.addScaledVector(forward, -vel.dot(forward));
       }
@@ -185,18 +242,54 @@ export class Fighter {
     this.body.setLinvel(vel, true);
     this.advance();
   }
+  cancelCombo() {
+    this.action = "";
+    this.opponent = this.comboTarget = undefined;
+    this.approach = this.chain = 0;
+  }
+  guard(active: boolean, front: T.Vector3) {
+    const ready =
+      active &&
+      !this.action &&
+      this.hurt <= 0 &&
+      this.cd.dash <= duration.dash - 0.17;
+    if (ready) {
+      if (!this.guarding && this.parryCooldown <= 0) {
+        this.parry = 0.15;
+        this.parryCooldown = 0.6;
+      }
+      this.dir.copy(front);
+    } else this.parry = 0;
+    this.guarding = ready;
+  }
   strike(enemy: Fighter | undefined, forward: T.Vector3) {
-    if (this.hurt > 0 || this.action) return;
+    if (
+      this.hurt > 0 ||
+      this.action ||
+      this.guarding ||
+      this.cd.dash > duration.dash - 0.17
+    )
+      return;
     this.charge = false;
     this.opponent = enemy;
+    this.entryRight.set(-forward.z, 0, forward.x).normalize();
     this.start("strike", enemy ? enemy.p.sub(this.p) : forward);
   }
   start(kind: "strike" | "cast" | "throw", aim: T.Vector3) {
-    if (this.action || this.hurt > 0 || (this.charge && kind !== "cast"))
+    if (
+      this.guarding ||
+      this.action ||
+      this.hurt > 0 ||
+      (this.charge && kind !== "cast")
+    )
       return;
     this.approach = 0;
     if (kind === "strike") {
-      this.combo = this.chain > 0 ? (this.combo % 3) + 1 : 1;
+      this.combo =
+        this.chain > 0 && this.comboTarget && this.comboTarget === this.opponent
+          ? (this.combo % moves.length) + 1
+          : 1;
+      this.comboTarget = undefined;
       this.chain = 0.86;
       if (this.opponent)
         this.approach = T.MathUtils.clamp(
@@ -204,7 +297,7 @@ export class Fighter {
           0,
           0.23,
         );
-      this.length = this.approach + (this.combo === 3 ? 0.49 : 0.34);
+      this.length = this.approach + moves[this.combo - 1].time;
       this.action = kind + this.combo;
     } else {
       if (this.cd[kind] || (kind === "cast" && this.chakra < 30)) return;
@@ -232,7 +325,7 @@ export class Fighter {
       burst(hand, 0xff9e19, 5, 1, 0.125, 0.16, 1, 0.23);
     }
     if (this.action.startsWith("strike")) {
-      const kick = this.combo === 3;
+      const kick = this.combo === 3 || this.combo === 6;
       const phase = this.poseTime;
       const swingStart = this.approach + 0.36 * (this.length - this.approach);
       if (this.elapsed >= swingStart && this.elapsed - dt < swingStart) {
@@ -279,13 +372,20 @@ export class Fighter {
             : contacts[0];
         if (victim) {
           this.fired = true;
-          victim.damage(
-            kick ? 22 : 13,
-            this,
-            kick ? 18 : 3.7,
-            ["", "Puño derecho", "Puño izquierdo", "Patada"][this.combo],
-          );
-          burst(center, 0xfff7aa, 18, 5, 0.075, 0.18, 0.35);
+          const move = moves[this.combo - 1];
+          if (victim.receiveStrike(this, move)) {
+            this.comboTarget = victim;
+            if (this.combo === 5 && victim.hp) {
+              // El impulso compartido permite continuar sin teletransportar las cápsulas.
+              for (const f of [this, victim]) {
+                const v = f.body.linvel();
+                f.body.setLinvel(new V(v.x, 7.6, v.z), true);
+                f.push.y = 0;
+              }
+            }
+            if (this.combo === 6) victim.push.y = -10;
+            burst(center, 0xfff7aa, 18, 5, 0.075, 0.18, 0.35);
+          }
         }
       }
     } else if (
@@ -300,6 +400,43 @@ export class Fighter {
       this.opponent = undefined;
       this.approach = 0;
     }
+  }
+  receiveStrike(attacker: Fighter, move: (typeof moves)[number]) {
+    if (this.inv > 0) return false;
+    const facing = attacker.p.sub(this.p).setY(0).normalize();
+    if (this.guarding && facing.dot(this.dir) > 0.26) {
+      const perfect = this.parry > 0;
+      this.defending = 0.36;
+      this.parry = 0;
+      ripple(
+        this.p.addScaledVector(facing, 0.42),
+        perfect ? 0xffdc62 : 0x66edff,
+        1.15,
+        0.23,
+        facing,
+      );
+      sound(perfect ? 980 : 540, 210, 0.15);
+      if (perfect) {
+        attacker.cancelCombo();
+        attacker.hurt = 0.39;
+        this.counter = attacker;
+      } else {
+        this.push.copy(facing).multiplyScalar(-move.push * 0.3);
+        const before = this.hp;
+        this.hp = Math.max(0, this.hp - Math.ceil(move.damage * 0.2));
+        hits.push({
+          source: attacker,
+          victim: this,
+          amount: before - this.hp,
+          label: "Bloqueo",
+          p: this.p,
+        });
+        if (!this.hp) this.knockout();
+      }
+      return false;
+    }
+    this.damage(move.damage, attacker, move.push, move.name);
+    return true;
   }
   damage(amount: number, from?: Fighter, force = 0, label = "Impacto") {
     if (this.hp <= 0 || (from && this.inv > 0)) return;
@@ -316,6 +453,9 @@ export class Fighter {
       if (!this.id || !from.id) sound(150, 32, 0.23, 0.16, "triangle");
       this.last = from;
       this.hurt = 0.14;
+      this.guarding = false;
+      this.counter = undefined;
+      if (this.action.startsWith("strike") && !this.fired) this.cancelCombo();
       this.push.copy(
         this.p.sub(from.p).setY(0).normalize().multiplyScalar(force),
       );
@@ -328,11 +468,12 @@ export class Fighter {
         if (!this.id) impact.flash = 0.32;
       }
     }
-    if (!this.hp) {
-      this.body.setEnabled(false);
-      this.rig.root.visible = this.aura.visible = false;
-      burst(this.p, 0xffffff, 70, 4, 0.25, 0.7);
-    }
+    if (!this.hp) this.knockout();
+  }
+  private knockout() {
+    this.body.setEnabled(false);
+    this.rig.root.visible = this.aura.visible = false;
+    burst(this.p, 0xffffff, 70, 4, 0.25, 0.7);
   }
   swap(enemy?: Fighter) {
     if (this.cd.swap) return;
@@ -362,9 +503,9 @@ export class Fighter {
       this.push.setScalar(0);
       this.body.setTranslation(next, true);
       this.body.setLinvel(new V(), true);
-      this.action = "";
-      this.opponent = undefined;
-      this.approach = 0;
+      this.cancelCombo();
+      this.guarding = false;
+      this.counter = undefined;
       burst(old, 0xdce5eb, 95, 3, 0.42, 0.85, 1, 0.95);
       const log = new T.Mesh(logGeo, toon(0x854128));
       scene.add(log);
@@ -561,6 +702,12 @@ export function resetBattle(spawns: number[][]) {
       action: "",
       elapsed: 0,
       length: 1,
+      guarding: false,
+      parry: 0,
+      parryCooldown: 0,
+      counter: undefined,
+      defending: 0,
+      comboTarget: undefined,
       combo: 0,
       chain: 0,
       opponent: undefined,

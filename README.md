@@ -3,11 +3,15 @@
 
 Juego local para un jugador con teclado y ratón. Si WebGL 2 no está disponible se activa el renderizado por CPU. Usa un navegador de escritorio con aceleración gráfica. Personajes, escenarios y sonidos generados por código. No requiere servicios de terceros durante la partida.
 
-## Fase 1.5 · Personajes de Blender
+## Fase 2.0 · Cámara y taijutsu
 
-Arrastra al personaje en la portada para girarlo. Pulsa **Ver combo** para revisar los tres movimientos a cámara lenta. En la partida, los golpes siguen el tiempo del combate.
+La cámara conserva la dirección del ratón durante el acercamiento. La tecla T activa el seguimiento del rival, con margen para desplazamientos cortos. En el primer golpe el personaje puede dar un paso lateral si hay suelo y espacio. El juego reduce la resolución interna cuando los fotogramas tardan demasiado, también en modo compatible.
 
-Los seis luchadores comparten un modelo con tres peinados y seis paletas. Cada uno tiene su propia pose. Hay 15 animaciones para desplazamiento, salto, escalada, aterrizaje, guardia, ataques, carga y reacción al daño. En modo compatible, los rivales a 15 m o más usan el modelo simplificado para reducir el trabajo de la CPU.
+### Personajes de Blender
+
+Arrastra al personaje en la portada para girarlo. Pulsa **Ver combo** para revisar los seis movimientos a cámara lenta. En la partida, los golpes siguen el tiempo del combate.
+
+Los seis luchadores comparten un modelo con tres peinados y seis paletas. Cada uno tiene su propia pose. Hay 19 animaciones para desplazamiento, salto, escalada, aterrizaje, guardia, ataques, carga y reacción al daño. En modo compatible, los rivales a 15 m o más usan el modelo simplificado para reducir el trabajo de la CPU.
 
 El [archivo editable de Blender](art/Kasumi.blend) incluye la malla, el esqueleto y las acciones. El navegador descarga [un único GLB](public/models/kasumi.glb). Para regenerar ambos archivos desde la raíz, usa Blender 4.3.2 y ejecuta el comando siguiente. Guarda antes una copia de las ediciones manuales porque el proceso sobrescribe ambos archivos.
 
@@ -26,7 +30,9 @@ Queda en pie frente a cinco rivales. La primera contracción empieza a los 30 s.
 | WASD, ratón | Desplazamiento y vista. Ajusta la sensibilidad en el menú o en pausa. Si el navegador no captura el puntero, el ratón sigue girando la cámara |
 | Shift + dirección | Sprint. Corre de frente contra el tronco o pared para ascender mientras quede chakra |
 | Espacio dos veces, F | Salto extra, impulso en la dirección elegida |
-| Clic izquierdo o J | Mantén pulsado frente a un rival visible a 5 m o menos. El personaje acorta la distancia y encadena dos puñetazos y una patada (13, 13 y 22). Solo cuenta el contacto |
+| Clic izquierdo o J | Mantén pulsado frente a un rival visible a 5 m o menos. Si sigues acertando al mismo rival, encadenas seis impactos (13, 13, 22, 9, 11 y 19 de daño). El quinto eleva a ambos y el sexto remata en el aire |
+| Clic derecho o G | Mantén la guardia para reducir el daño frontal de taijutsu a cerca del 20 %. Si bloqueas en los 150 ms previos al contacto, anulas el golpe e inicias una respuesta automática. La ventana se puede activar cada 0,6 s |
+| A o D + F | Esquiva lateral. Puede interrumpir tu propio combo y comparte la recarga del impulso |
 | C mantenida | Canalización |
 | Q, E | Kunai de 15 de daño, Katon de 34 con coste de 30 |
 | C + E | Mantén C al menos 0,75 s y pulsa E con 45 de chakra para causar hasta 48 de daño |
@@ -36,7 +42,7 @@ Queda en pie frente a cinco rivales. La primera contracción empieza a los 30 s.
 | Esc o P | Pausa |
 
 ## Pruebas
-Con Vite en localhost:5173, Python 3, Playwright para Python y Chromium en /usr/bin/chromium, ejecuta `npm test`, `python3 tests/melee.py`, `python3 tests/landing.py` y `python3 tests/animation.py`. Los escenarios controlados suspenden la decisión de los bots para aislar colisiones, daño, cierre, victoria y reinicio. Las herramientas de inspección de partida solo se incluyen en desarrollo.
+Con Vite en localhost:5173, Python 3, Playwright para Python y Chromium en /usr/bin/chromium, ejecuta `npm test`, `python3 tests/melee.py`, `python3 tests/landing.py`, `python3 tests/animation.py` y `python3 tests/combat.py`. Los escenarios controlados suspenden la decisión de los bots para aislar colisiones, daño, cierre, victoria y reinicio. Las herramientas de inspección de partida solo se incluyen en desarrollo.
 
 ## Extender
 Consulta [el documento de diseño](docs/GDD_ROADMAP.md). Para probar un modelo externo, llama a `await player.rig.replace('/avatar.glb', ['/clips.glb'])` tras crear al jugador. Usa eje Y vertical, frente +Z, mismo esqueleto y nombres idle, run, air, charge, strike1, strike2, strike3, cast y throw.

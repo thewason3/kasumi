@@ -115,7 +115,7 @@ export function feedback(
         "  " +
         (victim.hp ? Math.ceil(victim.hp) + " PS" : "KO");
       marker.textContent = "╳";
-      view.pulse = amount >= 20 ? 7 : 3;
+      view.pulse = amount >= 20 ? 2.5 : 1;
     }
     if (!received) {
       const item = numbers[index++ % numbers.length];

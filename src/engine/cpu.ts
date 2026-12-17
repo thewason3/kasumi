@@ -15,9 +15,12 @@ export class CpuRenderer {
   constructor(private canvas: HTMLCanvasElement) {
     this.ctx = canvas.getContext("2d", { alpha: false })!;
   }
-  setPixelRatio(_: number) {}
+  private scale = 1;
+  setPixelRatio(ratio: number) {
+    this.scale = Math.min(1, ratio);
+  }
   setSize(w: number, h: number) {
-    const ratio = Math.min(1, 720 / w, 460 / h);
+    const ratio = Math.min(1, 720 / w, 460 / h) * this.scale;
     this.w = this.canvas.width = Math.round(w * ratio);
     this.h = this.canvas.height = Math.round(h * ratio);
     this.canvas.style.width = w + "px";
@@ -94,6 +97,12 @@ export class CpuRenderer {
     for (const mesh of layer) {
       const g = mesh.geometry as T.BufferGeometry,
         m = mesh.material;
+      if (mesh instanceof T.SkinnedMesh) {
+        sphere.center.setFromMatrixPosition(mesh.matrixWorld);
+        sphere.center.y += 0.9;
+        sphere.radius = 1.65;
+        if (!frustum.intersectsSphere(sphere)) continue;
+      }
       const skin = mesh instanceof T.SkinnedMesh ? deform(mesh) : undefined;
       const pos = skin?.positions ?? g.attributes.position,
         normal = skin?.normals ?? g.attributes.normal,
@@ -119,7 +128,7 @@ export class CpuRenderer {
           mat.premultiply(mesh.matrixWorld);
         } else mat.copy(mesh.matrixWorld);
         sphere.copy(g.boundingSphere!).applyMatrix4(mat);
-        if (!frustum.intersectsSphere(sphere)) continue;
+        if (!skin && !frustum.intersectsSphere(sphere)) continue;
         const dist = sphere.center.distanceTo(camera.position);
         if (
           dist - sphere.radius > 54 ||
@@ -237,16 +246,37 @@ export class CpuRenderer {
             uy = (cx - bx) / area,
             vx = (cy - ay) / area,
             vy = (ax - cx) / area;
+          const za = z[a] - z[c],
+            zb = z[b] - z[c],
+            zc = z[c];
           for (let row = top; row <= bottom; row++) {
             let u = (left - cx) * ux + (row - cy) * uy,
               v = (left - cx) * vx + (row - cy) * vy;
+            // En triángulos grandes recorrer sólo el tramo interior de cada fila.
+            let start = left,
+              end = right;
+            if (right - left > 24) {
+              let lo = 0,
+                hi = right - left;
+              if (ux > 0) lo = Math.max(lo, (-0.00001 - u) / ux);
+              if (ux < 0) hi = Math.min(hi, (-0.00001 - u) / ux);
+              if (vx > 0) lo = Math.max(lo, (-0.00001 - v) / vx);
+              if (vx < 0) hi = Math.min(hi, (-0.00001 - v) / vx);
+              if (ux + vx > 0) hi = Math.min(hi, (1.00001 - u - v) / (ux + vx));
+              if (ux + vx < 0) lo = Math.max(lo, (1.00001 - u - v) / (ux + vx));
+              if (lo > hi) continue;
+              start += Math.ceil(lo);
+              end = left + Math.floor(hi);
+              u += (start - left) * ux;
+              v += (start - left) * vx;
+            }
             for (
-              let i = row * w + left, last = row * w + right;
+              let i = row * w + start, last = row * w + end;
               i <= last;
               i++, u += ux, v += vx
             ) {
               if (u < -0.00001 || v < -0.00001 || u + v > 1.00001) continue;
-              const d = z[c] + u * (z[a] - z[c]) + v * (z[b] - z[c]);
+              const d = zc + u * za + v * zb;
               if (d <= depth[i]) continue;
               if (m.depthWrite) depth[i] = d;
               if (fade === 1) pixels[i] = rgb;

@@ -15,10 +15,10 @@ with sync_playwright() as w:
       const roster=game.fighters.map(f=>f.rig.avatar)
       const a=roster[0]
       const poses={}
-      for (const clip of ['idle','strike1','strike2','strike3']){
+      for (const clip of ['idle','strike1','strike2','strike3','strike4','strike5','strike6']){
         a.update(.15,0,false,false,clip,.46,false,0,0,false)
         a.scene.updateWorldMatrix(true,true)
-        poses[clip]=['HandR','HandL','FootL'].map(name=>{
+        poses[clip]=['HandR','HandL','FootL','FootR'].map(name=>{
           const bone=a.scene.getObjectByName(name)
           const v=bone.getWorldPosition(bone.position.clone())
           return a.scene.worldToLocal(v).toArray().map(x=>+x.toFixed(3))
@@ -30,7 +30,7 @@ with sync_playwright() as w:
     }""")
     print(result["poses"])
     assert (
-        result["count"] == 15
+        result["count"] == 19
         and result["independent"] == 6
         and len(set(result["styles"])) == 6
     )
@@ -38,6 +38,8 @@ with sync_playwright() as w:
     for i in range(3):
         assert poses[f"strike{i+1}"][i][2] > poses["idle"][i][2] + 0.32
     assert poses["strike3"][2][1] > 0.75
+    for n, joint in [(4, 0), (5, 1), (6, 3)]:
+        assert poses[f"strike{n}"][joint][2] > poses["idle"][joint][2] + 0.25
     p.click("#play")
     assert p.is_hidden("#preview") and p.is_hidden("#combo")
     browser.close()

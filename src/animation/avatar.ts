@@ -10,7 +10,7 @@ import { toon } from "../shaders/ink";
 const loader = new GLTFLoader();
 export async function roster() {
   const data = await loader.loadAsync(
-    import.meta.env.BASE_URL + "models/kasumi.glb",
+    import.meta.env.BASE_URL + "models/kasumi.glb?v=2.0",
   );
   for (const clip of data.animations) clip.optimize();
   return data;
@@ -146,7 +146,7 @@ export class Avatar {
       else name = guard ? "guard" : "idle";
     }
     const next = this.clips.get(name)!;
-    const synced = !!act && !approaching && dash <= 0;
+    const synced = !!act && act !== "block" && !approaching && dash <= 0;
     if (next !== this.current) {
       const duration =
         synced || name === "hurt" || name === "dash"

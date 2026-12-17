@@ -1,5 +1,6 @@
 import * as T from "three";
-import { ray, V } from "../physics/world";
+import R from "@dimforge/rapier3d-compat";
+import { world, V } from "../physics/world";
 export class InputManager {
   held = new Set<string>();
   edges = new Set<string>();
@@ -43,6 +44,13 @@ export class InputManager {
     onkeyup = (e) => this.held.delete(e.code);
     onmousemove = (e) => {
       if (!this.active) return;
+      // Descarta saltos artificiales al capturar el cursor.
+      if (
+        document.pointerLockElement &&
+        (Math.abs(e.movementX) > Math.max(500, innerWidth * 0.7) ||
+          Math.abs(e.movementY) > Math.max(400, innerHeight * 0.7))
+      )
+        return;
       this.turnX += e.movementX;
       this.turnY += e.movementY;
       this.edgeTime = 0.3;
@@ -60,12 +68,18 @@ export class InputManager {
     document.addEventListener("mouseleave", () => {
       this.edge = 0;
       this.held.delete("hit");
+      this.held.delete("guard");
     });
     onmouseup = (e) => {
       if (!e.button) this.held.delete("hit");
+      if (e.button === 2) this.held.delete("guard");
     };
     oncontextmenu = (e) => e.preventDefault();
     onmousedown = (e) => {
+      if (e.button === 2 && this.active) {
+        this.held.add("guard");
+        this.edges.add("guard");
+      }
       if (e.button === 0 && this.active) {
         this.edges.add("hit");
         this.held.add("hit");
@@ -106,6 +120,15 @@ export class CameraController {
   distance = 5.1;
   pulse = 0;
   shoulder = 0;
+  private probe = new R.Ball(0.19);
+  private identity = new T.Quaternion();
+  private vibration = 0;
+  reset() {
+    this.shoulder = this.pulse = this.shake = 0;
+    this.distance = 5.1;
+    this.camera.fov = 60;
+    this.target.set(0, 1000, 0);
+  }
   update(
     p: T.Vector3,
     input: InputManager,
@@ -114,37 +137,61 @@ export class CameraController {
     close = false,
   ) {
     const dir = input.forward();
-    this.shoulder = T.MathUtils.damp(this.shoulder, close ? 1 : 0, 7, dt);
-    const aim = p.clone().add(new V(0, 1.32 - this.shoulder * 0.76, 0));
+    this.shoulder = T.MathUtils.damp(this.shoulder, close ? 1 : 0, 9, dt);
+    // Suavizar el centro del jugador, sin filtrar la entrada del ratón.
+    if (this.target.distanceTo(p) > 4) this.target.copy(p);
+    this.target.lerp(p, 1 - Math.exp(-38 * dt));
+    const pivot = this.target.clone();
+    pivot.y += 1.26 - this.shoulder * 0.74;
     const right = new V(Math.cos(input.yaw), 0, -Math.sin(input.yaw));
-    aim.addScaledVector(dir, this.shoulder * 0.42);
-    if (this.target.distanceTo(aim) > 4) this.target.copy(aim);
-    this.target.lerp(aim, 1 - Math.exp(-32 * dt));
-    const back = dir
-        .clone()
-        .negate()
-        .addScaledVector(right, this.shoulder * 0.86)
-        .normalize(),
-      dist = ray(this.target, back, 5.45)?.timeOfImpact ?? 5.45;
-    const limit = Math.max(
-      0.18,
-      Math.min(dist - 0.35, 5.1 - this.shoulder * 0.7),
+    const side = this.shoulder * 0.54;
+    if (side > 0.001) {
+      const wall = world.castShape(
+        pivot,
+        this.identity,
+        right,
+        this.probe,
+        0,
+        side,
+        true,
+        R.QueryFilterFlags.ONLY_FIXED,
+      );
+      pivot.addScaledVector(
+        right,
+        wall ? Math.max(0, wall.time_of_impact - 0.04) : side,
+      );
+    }
+    const back = dir.clone().negate();
+    const reach = 5.1 - this.shoulder * 0.56;
+    const hit = world.castShape(
+      pivot,
+      this.identity,
+      back,
+      this.probe,
+      0,
+      reach,
+      true,
+      R.QueryFilterFlags.ONLY_FIXED,
     );
+    const limit = hit ? Math.max(0.15, hit.time_of_impact - 0.06) : reach;
     this.distance = Math.min(
       limit,
       T.MathUtils.damp(this.distance, limit, 9, dt),
     );
     this.camera.fov = T.MathUtils.damp(
       this.camera.fov,
-      60 + Math.min(8, Math.max(0, speed - 6)) + this.pulse,
+      60 +
+        Math.min(5, Math.max(0, speed - 6)) * (1 - this.shoulder) +
+        this.pulse,
       12,
       dt,
     );
     this.pulse *= Math.exp(-9 * dt);
     this.camera.updateProjectionMatrix();
-    this.camera.position.copy(this.target).addScaledVector(back, this.distance);
-    this.camera.lookAt(this.target);
-    this.camera.rotation.z += (Math.random() - 0.5) * this.shake;
+    this.camera.position.copy(pivot).addScaledVector(back, this.distance);
+    this.camera.lookAt(pivot);
+    this.vibration += dt * 65;
+    this.camera.rotation.z += Math.sin(this.vibration) * this.shake * 0.19;
     this.camera.updateMatrixWorld();
     this.shake *= Math.exp(-18 * dt);
   }
@@ -157,7 +204,7 @@ export function loop(
   let prev = performance.now(),
     bank = 0;
   function frame(now: number) {
-    const dt = Math.min(0.12, (now - prev) / 1000);
+    const dt = T.MathUtils.clamp((now - prev) / 1000, 0, 0.1);
     prev = now;
     sample(dt);
     bank += dt;

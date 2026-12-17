@@ -651,7 +651,8 @@ def pose(name, t):
     wave = cos(theta)
     sprint = name == "sprint"
     loc = name in ["run", "sprint", "climb"]
-    kick = name == "strike3"
+    kick = name in ("strike3", "strike6")
+    arm_side = -1 if name in ("strike1", "strike4", "strike6") else 1
     attack = name.startswith("strike")
     strike = pulse(t, 0.16, 0.46, 0.91)
     wind = pulse(t, 0, 0.21, 0.47)
@@ -670,7 +671,7 @@ def pose(name, t):
         drop = 0.028 + 0.052 * wave**2
         side = 0.022 * wave
     elif attack:
-        a = -1 if name == "strike1" else 1
+        a = arm_side
         pitch = 9 + strike * (9 if not kick else -18) - 5 * wind
         twist = a * (28 * wind - 20 * strike)
         yaw = a * (12 * wind - (38 if kick else 12) * strike)
@@ -678,7 +679,17 @@ def pose(name, t):
         side = a * (-0.036 * wind + 0.042 * strike)
         forward = 0.084 * strike - 0.037 * wind
         if kick:
-            lean = 16 * strike
+            lean = a * 16 * strike
+        if name == "strike4":
+            drop += 0.105 * strike
+            twist -= 15 * strike
+            pitch += 9 * strike
+        if name == "strike5":
+            drop += 0.13 * wind
+            pitch -= 16 * strike
+        if name == "strike6":
+            pitch += 23 * strike
+            lean = -24 * strike
     elif name == "charge":
         pitch = 14 + 3 * wave
         drop = 0.146 + 0.018 * wave
@@ -711,7 +722,7 @@ def pose(name, t):
     elif name == "land":
         drop = 0.016 + 0.224 * pulse(t, 0, 0.25, 1)
         pitch = 7 + 37 * pulse(t, 0, 0.25, 1)
-    elif name == "guard":
+    elif name in ("guard", "block"):
         pitch = 14
         twist = -18
         drop = 0.082 + 0.009 * wave
@@ -743,7 +754,7 @@ def pose(name, t):
             toe = 48 * rise / 0.32
         else:
             rise = 0
-        if attack or name in ["guard", "charge", "cast", "land"]:
+        if attack or name in ["guard", "block", "charge", "cast", "land"]:
             spread = 14
         if name == "charge":
             footZ = 0
@@ -756,9 +767,13 @@ def pose(name, t):
             toe = 30
         if name == "dash":
             thigh, shin = (-87, 99) if s == 1 else (39, 12)
-        if kick and s == 1:
+        if name == "strike6" and s == 1:
+            thigh, shin = -51, 98
+        if kick and s == arm_side:
             thigh -= 57 * wind + 94 * strike
             shin = shin * (1 - strike) + 66 * wind + 9 * strike
+            if name == "strike6":
+                thigh += 26 * strike
             toe = 21 * strike
             spread = 10 - 7 * strike
         rotate("Thigh" + k, thigh, -yaw * 0.86, s * spread)
@@ -778,18 +793,28 @@ def pose(name, t):
                 upper = -98 + 59 * s * wave
                 elbow = -32
                 out = 22
+        elif name == "block":
+            upper, elbow, inward, out = -58, -122, 26, 6
         elif name in ["guard", "throw"] or attack:
             upper = -32
             elbow = -113
             inward = 21
             out = 8
-            if attack and not kick and s == (-1 if name == "strike1" else 1):
+            if attack and not kick and s == arm_side:
                 upper = -29 + 33 * wind - 80 * strike
                 elbow = -108 + 104 * strike
                 inward = 21 - 21 * strike
                 out = 10 - 8 * strike
+                if name == "strike4":
+                    upper += 18 * strike
+                    elbow -= 24 * strike
+                    out += 33 * wind
+                if name == "strike5":
+                    upper += 25 * strike
+                    elbow -= 53 * strike
+                    inward -= 10 * strike
             if kick:
-                upper += s * 64 * strike
+                upper += arm_side * s * 64 * strike
                 out += 41 * strike
                 elbow += 76 * strike
             if name == "throw" and s == -1:
@@ -858,6 +883,10 @@ lengths = {
     "strike1": 10,
     "strike2": 10,
     "strike3": 15,
+    "strike4": 9,
+    "strike5": 11,
+    "strike6": 14,
+    "block": 30,
     "cast": 20,
     "throw": 10,
     "hurt": 8,
