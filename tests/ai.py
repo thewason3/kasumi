@@ -11,7 +11,7 @@ with sync_playwright() as w:
     p.add_init_script(
         "let seed=22; Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)"
     )
-    p.goto(os.getenv("GAME_URL", "http://localhost:5173"))
+    p.goto(os.getenv("GAME_URL", "http://localhost:5173/?map=valle"))
     p.wait_for_selector("#play:enabled")
     report = p.evaluate("""()=>{
     document.querySelector('#play').click()

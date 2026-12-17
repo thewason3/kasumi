@@ -8,7 +8,7 @@ with sync_playwright() as w:
         executable_path="/usr/bin/chromium", args=["--no-sandbox", "--disable-webgl"]
     )
     p = b.new_page(viewport={"width": 1024, "height": 600})
-    p.goto(os.getenv("GAME_URL", "http://localhost:5173"))
+    p.goto(os.getenv("GAME_URL", "http://localhost:5173/?map=valle"))
     p.wait_for_selector("#play:enabled")
     result = p.evaluate("""
       () => {

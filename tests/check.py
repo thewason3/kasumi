@@ -5,7 +5,7 @@ p=b.new_page(viewport={'width':960,'height':540})
 p.on('console',lambda m:print(m.type,m.text[:700],flush=True) if m.type in ['error','warning'] else None)
 p.on('pageerror',lambda e:print('ERROR',e,flush=True))
 import os
-p.goto(os.getenv('GAME_URL','http://localhost:5173'))
+p.goto(os.getenv('GAME_URL','http://localhost:5173/?map=valle'))
 p.wait_for_selector('#play:enabled',timeout=30000)
 ev=p.evaluate
 p.locator("#lineup button").nth(1).click()

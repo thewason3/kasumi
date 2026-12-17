@@ -1,3 +1,4 @@
+import { village, exploring, navigate, exploreHud } from "./physics/village";
 import { ninjas } from "./combat/ninjas";
 import { clash, release, clearElements, arts } from "./combat/elements";
 import { Avatar, roster } from "./animation/avatar";
@@ -184,6 +185,11 @@ const stages = [
   [16, 0],
 ];
 function ring() {
+  if (exploring) {
+    zone.visible = false;
+    radius = Infinity;
+    return;
+  }
   let t = time;
   stage = 0;
   radius = 54;
@@ -222,7 +228,9 @@ function pause(end = false) {
     ? player.hp
       ? "Victoria · Último en pie"
       : "Derrota · Has caído"
-    : "El valle del sello";
+    : village
+      ? "Aldea Kasumi"
+      : "El valle del sello";
   el("story").textContent = end
     ? "Puesto " +
       (1 + fighters.slice(1).filter((f) => f.hp > 0).length) +
@@ -266,6 +274,13 @@ combo.onclick = () => {
 play.onclick = () => {
   if (!started || finished) view.reset();
   if (!started) {
+    if (exploring)
+      for (const f of fighters.slice(1)) {
+        f.hp = 0;
+        f.body.setEnabled(false);
+        f.rig.root.visible = false;
+        f.aura.visible = false;
+      }
     camera.clearViewOffset();
     player.rig.root.rotation.y = Math.PI;
     preview.hidden =
@@ -452,6 +467,7 @@ function step() {
     keys = input.edges,
     d = input.move(),
     aim = input.forward();
+  if (exploring) navigate(keys);
   const near = fighters
     .slice(1)
     .filter((f) => f.hp > 0)
@@ -613,7 +629,7 @@ function step() {
   );
   chargeTimer = Math.max(0, chargeTimer - dt);
   keys.clear();
-  relic.visible = time >= 2 && !owner;
+  relic.visible = !exploring && time >= 2 && !owner;
   for (const b of brains)
     if (b.f.hp)
       b.tick(time, radius, relic.visible ? relic.position : undefined);
@@ -634,7 +650,8 @@ function step() {
         f.damage(dt * (stage >= 6 ? 22 : 5 + stage));
       if (pos.y < -15) f.damage(100);
     }
-  if (!player.hp || fighters.filter((f) => f.hp).length <= 1) pause(true);
+  if (!exploring && (!player.hp || fighters.filter((f) => f.hp).length <= 1))
+    pause(true);
 }
 const last = new Map<string, string>();
 function write(id: string, html: string) {
@@ -654,26 +671,29 @@ function hud() {
   );
   const art = arts[player.element];
   const shrinking = stage % 2 === 1 || stage === 6;
-  write(
-    "stats",
-    alive +
-      " / 6  VIVOS<br><small>" +
-      (shrinking ? "Cierre" : "Zona") +
-      " · " +
-      Math.ceil(remaining) +
-      " s</small>",
-  );
-  write(
-    "mission",
-    "<small>Rango C　◆　Pergamino</small><br>" +
-      (owner
-        ? owner === player
-          ? "Capturado · Velocidad y chakra ↑"
-          : "Capturado por un rival"
-        : time < 2
-          ? "Buscando señal…"
-          : "Recógelo a " + Math.round(p.distanceTo(relic.position)) + " m"),
-  );
+  if (exploring) exploreHud(p, input.yaw, write);
+  else {
+    write(
+      "stats",
+      alive +
+        " / 6  VIVOS<br><small>" +
+        (shrinking ? "Cierre" : "Zona") +
+        " · " +
+        Math.ceil(remaining) +
+        " s</small>",
+    );
+    write(
+      "mission",
+      "<small>Rango C　◆　Pergamino</small><br>" +
+        (owner
+          ? owner === player
+            ? "Capturado · Velocidad y chakra ↑"
+            : "Capturado por un rival"
+          : time < 2
+            ? "Buscando señal…"
+            : "Recógelo a " + Math.round(p.distanceTo(relic.position)) + " m"),
+    );
+  }
   const outside = Math.hypot(p.x, p.z) > radius;
   const to = (outside ? new V() : relic.position.clone())
     .sub(p)
@@ -937,11 +957,27 @@ async function init() {
   world.step();
   ring();
   draw(0.016);
-  if (!context)
-    el("mode").textContent = "Battle Royale · Modo compatible · 2.3.1";
+  el("mode").textContent =
+    (exploring ? "Exploración libre" : "Battle Royale · 1 vs. 5") +
+    (context ? "" : " · Modo compatible") +
+    " · 2.4";
+  if (village) el("title").textContent = "Aldea Kasumi";
+  if (exploring)
+    el("story").textContent =
+      "Recorre los tejados. M abre el mapa y N cambia el destino.";
+  el("routes").innerHTML =
+    (exploring ? "" : '<a href="?map=aldea">Explorar aldea</a>') +
+    (exploring || !village
+      ? '<a href="?modo=combate">Combate urbano</a>'
+      : "") +
+    (village ? '<a href="?map=valle">Valle · 1 vs. 5</a>' : "");
   combo.hidden = !data;
   play.disabled = false;
-  play.textContent = "Entrar al valle　→";
+  play.textContent = exploring
+    ? "Explorar aldea →"
+    : village
+      ? "Combatir →"
+      : "Entrar al valle　→";
 
   loop(step, draw, (seconds) => {
     if (!running) return;

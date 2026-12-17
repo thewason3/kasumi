@@ -8,7 +8,7 @@ with sync_playwright() as w:
         executable_path="/usr/bin/chromium", args=["--no-sandbox", "--disable-webgl"]
     )
     p = b.new_page(viewport={"width": 1080, "height": 640})
-    p.goto(os.getenv("GAME_URL", "http://localhost:5173"))
+    p.goto(os.getenv("GAME_URL", "http://localhost:5173/?map=valle"))
     p.wait_for_selector("#play:enabled")
     for j, arts in enumerate([[2, 1], [0], [3, 0], [4], [1, 4], [0, 2]]):
         p.locator("#lineup button").nth(j).click()

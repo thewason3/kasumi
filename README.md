@@ -1,7 +1,25 @@
-# Kasumi · El valle del sello
+# Kasumi · Aldea y valle
 [Jugar en GitHub Pages](https://thewason3.github.io/kasumi/)
 
 Juego local para un jugador con teclado y ratón. Si WebGL 2 no está disponible se activa el renderizado por CPU. Usa un navegador de escritorio con aceleración gráfica. Personajes, escenarios y sonidos generados por código. No requiere servicios de terceros durante la partida.
+
+## Versión 2.4 · Aldea Kasumi
+
+[Exploración libre](https://thewason3.github.io/kasumi/?map=aldea) · [Combate urbano](https://thewason3.github.io/kasumi/?modo=combate) · [Combate en el valle](https://thewason3.github.io/kasumi/?map=valle)
+
+![Vista aérea de la aldea desde una cámara de desarrollo](docs/aldea.jpg)
+
+Elige un ninja y pulsa **Explorar aldea**. Usa **M** para abrir el mapa y **N** para cambiar el destino. Sigue la flecha y acércate a pie para registrar la visita. El contador dura hasta que recargues la página. Corre hacia una fachada con **Shift** para trepar mientras tengas chakra. Pulsa **Esc** para cambiar de modo. Ambos combates conservan el pergamino, el cierre del círculo y los cinco rivales.
+
+![Calle del mercado en partida](docs/mercado.jpg)
+
+### Preparación del modo historia
+
+Los siete destinos tienen identificadores y coordenadas de entrada en [village.ts](src/physics/village.ts). Para registrar una visita se requiere una distancia horizontal menor de 2,8 m y una altura del centro del jugador inferior a 3 m. Son exteriores explorables. Quedan pendientes los interiores, los encargos, los diálogos y el progreso narrativo.
+
+[Escena editable de Blender](art/Aldea.blend) · [Modelo web](public/models/aldea.glb)
+
+Para regenerar ambos archivos desde el diseño modular ejecuta `blender -b -t 4 -P art/village.py` con Blender 4.3.2. Guarda por separado cualquier edición manual antes de regenerar. Las colisiones se exportan en la propiedad `solids` en coordenadas de juego absolutas. Si se desplaza un edificio, hay que actualizar esa propiedad y su entrada. Ejecuta `python tests/village.py` con Vite en el puerto 5173, Playwright y Chromium instalados para verificar las rutas, la escalada, el descenso y el combate.
 
 ## Versión 2.3.1 · Los seis ninjas
 

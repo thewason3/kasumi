@@ -8,7 +8,7 @@ with sync_playwright() as w:
         executable_path="/usr/bin/chromium", args=["--no-sandbox", "--disable-webgl"]
     )
     p = browser.new_page(viewport={"width": 1152, "height": 648})
-    p.goto(os.getenv("GAME_URL", "http://localhost:5173"))
+    p.goto(os.getenv("GAME_URL", "http://localhost:5173/?map=valle"))
     p.wait_for_selector("#play:enabled")
     p.locator("#schools button").nth(1).click()
     assert p.evaluate("game.player.element") == 1

@@ -13,7 +13,7 @@ with sync_playwright() as w:
             page.add_init_script(
                 "HTMLCanvasElement.prototype.requestPointerLock=()=>Promise.reject(new Error('denied'))"
             )
-        page.goto(os.getenv("GAME_URL", "http://localhost:5173"))
+        page.goto(os.getenv("GAME_URL", "http://localhost:5173/?map=valle"))
         page.wait_for_selector("#play:enabled")
         ev = page.evaluate
         wait = page.wait_for_function

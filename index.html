@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <link rel="icon" href="data:," />
-    <title>Kasumi · El valle del sello</title>
+    <title>Kasumi · Aldea y valle</title>
     <style>
       * {
         box-sizing: border-box;
@@ -653,6 +653,37 @@
           padding: 9px 22px;
         }
       }
+      #menu #routes a {
+        position: static;
+        display: inline-block;
+        transform: none;
+        margin-left: 14px;
+        color: #ffdb95;
+        text-decoration: underline;
+        font: bold 13px Arial;
+      }
+      #plan:not([hidden]) {
+        display: flex;
+        align-items: center;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        background: #102333f5;
+        padding: 2vmin 5vmin 2vmin 1vmin;
+        z-index: 9;
+        border: 1px solid #ffd17b;
+        white-space: nowrap;
+        font: bold min(2.7vw, 2.6vh) Arial;
+        color: white;
+      }
+      #plan svg {
+        width: 56vmin;
+      }
+      #plan small,
+      #plan b {
+        color: #ffce79;
+      }
     </style>
   </head>
   <body>
@@ -670,16 +701,17 @@
       <div id="closeHint"></div>
       <div id="elements"></div>
       <div id="skills"></div>
+      <div hidden id="plan"></div>
       <div id="hint"></div>
     </div>
     <div id="menu">
       <main>
-        <small id="mode">Battle Royale　 /　 1 vs. 5　 /　 2.3.1</small>
+        <small id="mode">KASUMI　 /　 2.4</small>
         <h1>KASUMI</h1>
-        <h2 id="title">El valle del sello</h2>
+        <h2 id="title">Preparando escenario</h2>
         <p id="story">Elige a tu ninja y pulsa 1 o 2 para lanzar su técnica.</p>
         <div id="lineup" aria-label="Elegir ninja"></div>
-        <button id="play" disabled>Preparando valle…</button>
+        <button id="play" disabled>Cargando…</button><span id="routes"></span>
         <div id="schools"></div>
         <div id="schoolInfo" aria-live="polite"></div>
         <label id="mouseSettings" for="sensitivity"

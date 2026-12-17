@@ -1,3 +1,4 @@
+import { village, loadVillage } from "./village";
 import * as T from "three";
 import R from "@dimforge/rapier3d-compat";
 import { toon, field } from "../shaders/ink";
@@ -6,6 +7,7 @@ export const V = T.Vector3,
 export let world: R.World;
 export const river = (z: number) => -9 + 3 * Math.sin(z * 0.13);
 export function height(x: number, z: number) {
+  if (village) return 0;
   const bank = T.MathUtils.smoothstep(Math.abs(x - river(z)), 2, 7);
   return (
     -1.25 +
@@ -44,18 +46,27 @@ export const trees: Tree[] = [];
 export const trunkByCollider = new Map<number, Tree>();
 export const trunks: T.Vector3[] = [];
 export const sun = new T.DirectionalLight(0xffebba, 2.25);
-export const spawns = [
-  [0, 24],
-  [4, 8],
-  [14, 3],
-  [-22, -4],
-  [6, -24],
-  [-19, -20],
-];
+export const spawns = village
+  ? [
+      [0, 33],
+      [4, 9],
+      [23, 0],
+      [-23, -1],
+      [2, -12],
+      [-16, -17],
+    ]
+  : [
+      [0, 24],
+      [4, 8],
+      [14, 3],
+      [-22, -4],
+      [6, -24],
+      [-19, -20],
+    ];
 export async function createWorld() {
   await R.init();
   world = new R.World({ x: 0, y: -24, z: 0 });
-  scene.fog = new T.FogExp2(0xffebc8, 0.016);
+  scene.fog = new T.FogExp2(0xffebc8, village ? 0.01 : 0.016);
   scene.add(
     new T.HemisphereLight(0xfffaff, 0xadc3cf, 1.68),
     sun,
@@ -73,6 +84,14 @@ export async function createWorld() {
     far: 110,
   });
   sun.shadow.normalBias = 0.045;
+  if (village) {
+    world.createCollider(
+      R.ColliderDesc.cuboid(85, 1, 85).setTranslation(0, -1, 0).setFriction(0),
+    );
+    await loadVillage(scene, world);
+    world.step();
+    return;
+  }
   const n = 160,
     g = new T.PlaneGeometry(n, n, n, n).rotateX(-Math.PI / 2),
     pos = g.attributes.position,

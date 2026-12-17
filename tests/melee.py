@@ -7,7 +7,7 @@ with sync_playwright() as w:
     page = browser.new_page(viewport={'width':1152,'height':648})
     page.on('pageerror',lambda e:print('ERROR',e))
     run = page.evaluate
-    url = os.getenv('GAME_URL','http://localhost:5173')
+    url = os.getenv('GAME_URL','http://localhost:5173/?map=valle')
     # Simula un navegador que deniega la captura del puntero.
     page.add_init_script("HTMLCanvasElement.prototype.requestPointerLock=()=>Promise.reject(new Error('denied'))")
     page.goto(url)

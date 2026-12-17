@@ -5,7 +5,7 @@ from playwright.sync_api import sync_playwright
 with sync_playwright() as w:
     browser = w.chromium.launch(executable_path='/usr/bin/chromium',args=['--no-sandbox','--disable-webgl'])
     page = browser.new_page(viewport={'width':960,'height':540})
-    page.goto(os.getenv('GAME_URL', 'http://localhost:5173'))
+    page.goto(os.getenv('GAME_URL', 'http://localhost:5173/?map=valle'))
     page.wait_for_selector('#play:enabled')
     results = page.evaluate("""()=>{
       document.querySelector('#play').click()
