@@ -10,8 +10,8 @@ with sync_playwright() as w:
     p = browser.new_page(viewport={"width": 1152, "height": 648})
     p.goto(os.getenv("GAME_URL", "http://localhost:5173"))
     p.wait_for_selector("#play:enabled")
-    p.locator("#schools button").nth(4).click()
-    assert p.evaluate("game.player.element") == 4
+    p.locator("#schools button").nth(1).click()
+    assert p.evaluate("game.player.element") == 1
     out = p.evaluate("""()=>{
       document.querySelector('#play').click()
       const {step,player:a,fighters,brains,input:i,world,draw}=game,b=fighters[1]
@@ -33,7 +33,7 @@ with sync_playwright() as w:
       const report={matrix:arts.map((_,x)=>arts.map((_,y)=>clash(x,y))),hits:[],boost:[]}
       for(const [id,art] of arts.entries()){
         reset(id===3?4.4:7)
-        i.edges.add("Digit"+(id+1));step()
+        a.equip([1,4,0,2,3][id]);i.edges.add("Digit1");step()
         const cost=Math.round(100-a.chakra)
         const cd=+a.cd.cast.toFixed(1)
         for(let n=0;n<75&&b.hp===100;n++)step()
@@ -45,7 +45,7 @@ with sync_playwright() as w:
       }
       reset(8)
       const exists=()=>!!ray(a.p,new V(0,0,-1),6)
-      a.element=3;a.start("cast",b.p.sub(a.p));run(46)
+      a.equip(2);a.element=3;a.start("cast",b.p.sub(a.p));run(46)
       report.wall=[exists()]
       b.casting=4;b.aim.copy(a.p.sub(b.p)).normalize();release(b);run(24)
       report.wall.push(exists(),a.hp)
@@ -57,7 +57,7 @@ with sync_playwright() as w:
       reset(10)
       a.casting=0;b.casting=4;a.aim.set(0,0,-1);b.aim.set(0,0,1);a.empowered=b.empowered=false
       release(a);release(b);run(45);report.duel=[a.hp,b.hp]
-      return report
+      a.equip(0);a.element=1;return report
     }""")
     print(out)
     assert out["matrix"] == [
@@ -80,7 +80,7 @@ with sync_playwright() as w:
     assert out["expiry"] == [True, False]
     assert out["duel"] == [76, 100]
     p.mouse.wheel(0, 120)
-    p.wait_for_function("game.player.element===4", timeout=2000)
+    p.wait_for_function("game.player.element===2", timeout=2000)
     p.keyboard.press("Tab")
     p.locator("#elements button").nth(1).click()
     p.wait_for_function("game.player.casting===1&&game.player.cd.cast>0", timeout=2000)

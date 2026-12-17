@@ -3,7 +3,22 @@
 
 Juego local para un jugador con teclado y ratón. Si WebGL 2 no está disponible se activa el renderizado por CPU. Usa un navegador de escritorio con aceleración gráfica. Personajes, escenarios y sonidos generados por código. No requiere servicios de terceros durante la partida.
 
-## Versión 2.2.1 · Movimiento y rivales
+## Versión 2.3 · Los seis ninjas
+
+[Galería y descargas](https://thewason3.github.io/kasumi/art/personajes/) · [Archivos por personaje](art/personajes/) · [Fuentes y licencia de la base anatómica](art/FUENTES.md)
+
+Elige un ninja antes de entrar o al terminar la partida. Cada uno tiene sus propias afinidades, tanto si lo controlas tú como si lo controla la IA.
+
+| Ninja | 1 | 2 |
+|---|---|---|
+| Kasumi | Rayo | Viento |
+| Rei | Fuego | — |
+| Akio | Tierra | Fuego |
+| Sora | Agua | — |
+| Yume | Viento | Agua |
+| Ren | Fuego | Rayo |
+
+## Movimiento y rivales
 
 Para subir a un árbol, mantén Shift y avanza hacia el tronco. Al coronarlo, suelta las teclas para quedarte en el disco de madera. Las ramas y hojas son decorativas. Si una viga impide subir, suelta Shift y cambia de ruta.
 
@@ -15,15 +30,15 @@ Cada rival tiene preferencias propias. Rei presiona de cerca, Akio mantiene la d
 
 ## Cinco elementos
 
-Elige el elemento inicial en el menú. Durante el combate, gira la rueda para cambiar de técnica y pulsa E o el botón central para lanzarla. Las teclas 1 a 5 seleccionan y lanzan en una pulsación. También puedes pulsar Tab y hacer clic en la barra lateral. Las cinco técnicas comparten recarga, determinada por la última que lanzaste.
+Elige el elemento inicial en el menú. Durante el combate, gira la rueda para cambiar de técnica y pulsa E o el botón central para lanzarla. Las teclas 1 y 2 lanzan las técnicas de tu ninja. La segunda solo funciona con dos afinidades. También puedes pulsar Tab y hacer clic en la barra lateral. Las técnicas del ninja comparten recarga, determinada por la última que lanzaste.
 
-| Tecla | Técnica | Efecto | Chakra | Recarga | Daño normal / potenciado |
-|---|---|---|---:|---:|---:|
-| 1 | Katon · Fuego | Explosión y brasas visuales | 30 | 4 s | 34 / 48 |
-| 2 | Fuuton · Viento | Empuje y elevación | 20 | 2,6 s | 20 / 30 |
-| 3 | Raiton · Rayo | Paraliza durante 0,51 o 0,74 s. Rompe muros de tierra y alcanza más lejos en el agua | 28 | 3,6 s | 26 / 38 |
-| 4 | Doton · Tierra | Levanta un muro durante 4 o 6 s si hay espacio | 25 | 5 s | 18 / 28 |
-| 5 | Suiton · Agua | Ola rasante que empuja y apaga las brasas | 24 | 3,2 s | 24 / 36 |
+| Técnica | Efecto | Chakra | Recarga | Daño normal / potenciado |
+|---|---|---:|---:|---:|
+| Katon · Fuego | Explosión y brasas visuales | 30 | 4 s | 34 / 48 |
+| Fuuton · Viento | Empuje y elevación | 20 | 2,6 s | 20 / 30 |
+| Raiton · Rayo | Paraliza durante 0,51 o 0,74 s. Rompe muros de tierra y alcanza más lejos en el agua | 28 | 3,6 s | 26 / 38 |
+| Doton · Tierra | Levanta un muro durante 4 o 6 s si hay espacio | 25 | 5 s | 18 / 28 |
+| Suiton · Agua | Ola rasante que empuja y apaga las brasas | 24 | 3,2 s | 24 / 36 |
 
 En los choques entre técnicas, el fuego supera al viento, el viento al rayo, el rayo a la tierra, la tierra al agua y el agua al fuego. La ventaja del 15 % solo afecta al choque. Una técnica potenciada tiene un 25 % más de fuerza de choque. En empate, ambas desaparecen.
 
@@ -33,9 +48,9 @@ La cámara conserva la dirección del ratón durante el acercamiento. La tecla T
 
 ### Personajes de Blender
 
-Arrastra al personaje en la portada para girarlo. Pulsa **Ver combo** para revisar los seis movimientos a cámara lenta. En la partida, los golpes siguen el tiempo del combate.
+Arrastra al personaje en la portada para girarlo. Pulsa **Ver taijutsu** para revisar los siete movimientos a cámara lenta. En la partida, los golpes siguen el tiempo del combate.
 
-Los seis luchadores comparten un modelo con tres peinados y seis paletas. Cada uno tiene su propia pose. Hay 21 animaciones para desplazamiento, salto, escalada, aterrizaje, guardia, ataques, carga y reacción al daño. En modo compatible, los rivales a 15 m o más usan el modelo simplificado para reducir el trabajo de la CPU.
+Los seis luchadores comparten un esqueleto y tienen rostros, peinados, proporciones y colores propios. Cada uno tiene su propia pose. Hay 22 animaciones para desplazamiento, salto, escalada, aterrizaje, guardia, ataques, carga y reacción al daño. En modo compatible, los rivales a 20 m o más usan el modelo simplificado para reducir el trabajo de la CPU.
 
 El [archivo editable de Blender](art/Kasumi.blend) incluye la malla, el esqueleto y las acciones. El navegador descarga [un único GLB](public/models/kasumi.glb). Para regenerar ambos archivos desde la raíz, usa Blender 4.3.2 y ejecuta el comando siguiente. Guarda antes una copia de las ediciones manuales porque el proceso sobrescribe ambos archivos.
 
@@ -59,6 +74,8 @@ Queda en pie frente a cinco rivales. La primera contracción empieza a los 30 s.
 | Shift + dirección | Sprint. Corre de frente contra el tronco o pared para ascender mientras quede chakra |
 | Espacio dos veces, F | Salto extra, impulso en la dirección elegida |
 | Clic izquierdo o J | Mantén pulsado frente a un rival visible a 5 m o menos. Si sigues acertando al mismo rival, encadenas seis impactos (13, 13, 22, 9, 11 y 19 de daño). El quinto eleva a ambos y el sexto remata en el aire |
+| K | Patada alta de 22 de daño. En el aire remata hacia abajo con 19 de daño |
+| S + K | Barrido de 16 de daño que interrumpe al rival |
 | Clic derecho o G | Mantén la guardia para reducir el daño frontal de taijutsu a cerca del 20 %. Si bloqueas en los 150 ms previos al contacto, anulas el golpe e inicias una respuesta automática. La ventana se puede activar cada 0,6 s |
 | A o D + F | Esquiva lateral. Puede interrumpir tu propio combo y comparte la recarga del impulso |
 | C mantenida | Canalización |
@@ -70,7 +87,7 @@ Queda en pie frente a cinco rivales. La primera contracción empieza a los 30 s.
 | Esc o P | Pausa |
 
 ## Pruebas
-Con Vite en localhost:5173, Python 3, Playwright para Python y Chromium en /usr/bin/chromium, ejecuta `npm test`, `python3 tests/melee.py`, `python3 tests/landing.py`, `python3 tests/animation.py`, `python3 tests/combat.py`, `python3 tests/mouse.py`, `python3 tests/elements.py`, `python3 tests/traversal.py` y `python3 tests/ai.py`. Los escenarios controlados suspenden la decisión de los bots para aislar colisiones, daño, cierre, victoria y reinicio. Las herramientas de inspección de partida solo se incluyen en desarrollo.
+Con Vite en localhost:5173, Python 3, Playwright para Python y Chromium en /usr/bin/chromium, ejecuta `npm test`, `python3 tests/melee.py`, `python3 tests/landing.py`, `python3 tests/animation.py`, `python3 tests/combat.py`, `python3 tests/mouse.py`, `python3 tests/elements.py`, `python3 tests/traversal.py` , `python3 tests/ai.py`, `python3 tests/recovery.py` y `python3 tests/ninjas.py`. Los escenarios controlados suspenden la decisión de los bots para aislar colisiones, daño, cierre, victoria y reinicio. Las herramientas de inspección de partida solo se incluyen en desarrollo.
 
 ## Extender
 Consulta [el documento de diseño](docs/GDD_ROADMAP.md). Para probar un modelo externo, llama a `await player.rig.replace('/avatar.glb', ['/clips.glb'])` tras crear al jugador. Usa eje Y vertical, frente +Z, mismo esqueleto y nombres idle, run, air, charge, strike1, strike2, strike3, cast y throw.

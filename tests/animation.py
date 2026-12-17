@@ -15,7 +15,7 @@ with sync_playwright() as w:
       const roster=game.fighters.map(f=>f.rig.avatar)
       const a=roster[0]
       const poses={}
-      for (const clip of ['idle','strike1','strike2','strike3','strike4','strike5','strike6']){
+      for (const clip of ['idle','strike1','strike2','strike3','strike4','strike5','strike6','strike7']){
         a.update(.15,0,false,false,clip,.46,false,0,0,false)
         a.scene.updateWorldMatrix(true,true)
         poses[clip]=['HandR','HandL','FootL','FootR'].map(name=>{
@@ -30,7 +30,7 @@ with sync_playwright() as w:
     }""")
     print(result["poses"])
     assert (
-        result["count"] == 21
+        result["count"] == 22
         and result["independent"] == 6
         and len(set(result["styles"])) == 6
     )

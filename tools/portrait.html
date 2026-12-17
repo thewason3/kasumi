@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="es">
+  <meta charset="utf-8" /><link rel="icon" href="data:," />
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #0c1524;
+      color: white;
+      font-family: Arial, sans-serif;
+    }
+    main {
+      position: relative;
+      isolation: isolate;
+      width: 960px;
+      height: 1080px;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse at 40% 54%, var(--glow), transparent 70%),
+        linear-gradient(130deg, #081423, #162538 70%, #101824);
+    }
+    main:before {
+      content: "";
+      position: absolute;
+      top: 135px;
+      left: 22px;
+      width: 634px;
+      height: 634px;
+      border-radius: 50%;
+      background: linear-gradient(145deg, var(--tone), transparent 93%);
+      opacity: 0.75;
+      box-shadow:
+        0 0 0 13px #10192755,
+        0 0 0 14px var(--tone);
+    }
+    canvas {
+      position: absolute;
+      inset: 0;
+    }
+    header {
+      position: absolute;
+      top: 50px;
+      left: 52px;
+      right: 48px;
+      display: flex;
+      align-items: center;
+      gap: 25px;
+      letter-spacing: 5px;
+      font-size: 18px;
+      font-weight: bold;
+    }
+    header i {
+      border-top: 1px solid #ffffff60;
+      flex: 1;
+    }
+    header b {
+      color: var(--tone);
+    }
+    section {
+      position: absolute;
+      bottom: 62px;
+      left: 47px;
+    }
+    h1 {
+      font-size: 120px;
+      font-style: italic;
+      text-transform: uppercase;
+      letter-spacing: -8px;
+      margin: 0 0 4px;
+      line-height: 1.1;
+    }
+    #arts {
+      color: var(--tone);
+      text-transform: uppercase;
+      letter-spacing: 4px;
+      font-size: 24px;
+      font-weight: bold;
+      margin-left: 9px;
+    }
+    footer {
+      position: absolute;
+      right: 44px;
+      bottom: 64px;
+      text-shadow: 0 1px 4px black;
+      letter-spacing: 3px;
+      font: italic bold 21px Arial;
+    }
+    .fade {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(transparent 53%, #0a1527 80%);
+      mask-image: linear-gradient(90deg, black 50%, transparent 68%);
+    }
+  </style>
+  <main>
+    <canvas id="face"></canvas>
+    <div class="fade"></div>
+    <canvas id="full"></canvas>
+    <header>KASUMI<i></i><b>EL VALLE DEL SELLO</b></header>
+    <section>
+      <h1></h1>
+      <div id="arts"></div>
+    </section>
+    <footer></footer>
+  </main>
+  <script type="module" src="./portrait.ts"></script>
+</html>

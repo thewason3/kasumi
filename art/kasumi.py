@@ -65,8 +65,8 @@ ink = "111729"
 shade = "192338"
 navy = "263655"
 steel = "485f80"
-light = "a6c3d1"
-gold = "ffc059"
+light = "675c51"
+gold = "98754d"
 bronze = "ad6132"
 skin = "ffbc91"
 wine = "932236"
@@ -75,7 +75,7 @@ sun = "ff7143"
 hair = "17203e"
 hair2 = "35476d"
 gleam = "627ea5"
-band = "e6ded0"
+band = "827967"
 
 
 def linear(h):
@@ -99,7 +99,15 @@ weights = []
 
 
 def v(p, color, b):
-    verts.append(xyz(p))
+    x, y, z = p
+    # Escala alrededor del cuello y de los ejes de las extremidades.
+    if isinstance(b, str) and b.startswith(("Upper", "Fore", "Hand")):
+        pivot = 0.232 if x > 0 else -0.232
+        x, z = pivot + (x - pivot) * 0.85, z * 0.88
+    elif isinstance(b, str) and b.startswith(("Thigh", "Shin", "Foot")):
+        pivot = 0.097 if x > 0 else -0.097
+        x = pivot + (x - pivot) * 0.9
+    verts.append(xyz((x, y, z)))
     colors.append(linear(color))
     weights.append({b: 1} if isinstance(b, str) else b)
     return len(verts) - 1
@@ -114,6 +122,28 @@ def bridge(prev, row):
 def loft(b, c, rows, N=12):
     # Filas desde abajo hacia arriba, con radios laterales y profundidad independientes
     prev = []
+    cloth = (
+        b == "Spine"
+        and c == navy
+        or b.startswith("Thigh")
+        and c == shade
+        or b.startswith("Upper")
+        and c in (ink, navy)
+        and len(rows) > 4
+    )
+    if cloth:
+        N = 24
+        original = rows
+        rows = []
+        for left, right in zip(original, original[1:]):
+            n = max(1, round((right[0] - left[0]) / 0.014))
+            for idx in range(n):
+                t = idx / n
+                rows.append(
+                    [a + (d - a) * t for a, d in zip(left[:5], right[:5])]
+                    + list((right if t > 0.5 else left)[5:])
+                )
+        rows.append(original[-1])
     for line in rows:
         y, w, d, x, z, *opts = line
         row = [
@@ -124,6 +154,21 @@ def loft(b, c, rows, N=12):
             )
             for j in range(N)
         ]
+        if cloth:
+            for j, i in enumerate(row):
+                angle = j * 2 * pi / N
+                fold = (
+                    0.003 * sin(115 * y + 2 * cos(angle))
+                    + 0.002 * sin(243 * y + 3 * sin(angle * 2))
+                    + 0.0018 * cos(9 * angle + y * 6)
+                )
+                verts[i] += xyz(
+                    (
+                        fold * cos(angle),
+                        0.003 * sin(angle * 3 + y * 44),
+                        fold * sin(angle),
+                    )
+                )
         if prev:
             bridge(prev, row)
         else:
@@ -260,28 +305,54 @@ for s, k in [(-1, "R"), (1, "L")]:
         [(s * 0.067, 1.46, 0.09), (s * 0.17, 1.423, 0.094), (s * 0.207, 1.36, 0.063)],
         0.023,
     )
-    # Chaqueta cruzada
-    cord(
-        B,
-        ink,
-        [
-            (s * 0.116, 1.445, 0.098),
-            (s * 0.062, 1.37, 0.154),
-            (-s * 0.022, 1.292, 0.153),
-            (-s * 0.096, 1.236, 0.116),
-        ],
-        0.019,
-    )
-    cord(
-        B,
-        gold,
-        [
-            (s * 0.106, 1.44, 0.117),
-            (s * 0.059, 1.37, 0.175),
-            (-s * 0.022, 1.292, 0.174),
-        ],
-        0.004,
-    )
+    # Tirantes de cuero y costuras de la chaqueta.
+    for j in (-1, 0, 1):
+        cord(
+            B,
+            "45372f" if j == 0 else "8c745c",
+            [
+                (s * (0.148 + j * 0.018), 1.441, 0.096),
+                (s * (0.13 + j * 0.018), 1.374, 0.136),
+                (s * (0.117 + j * 0.018), 1.3, 0.136),
+                (s * (0.102 + j * 0.018), 1.205, 0.104),
+            ],
+            0.021 if j == 0 else 0.0015,
+            8,
+            0.32,
+        )
+    for j in range(4):
+        y = 1.067 + j * 0.034
+        cord(
+            S,
+            shade,
+            [
+                (s * 0.023, y, 0.123),
+                (s * 0.096, y + 0.016, 0.104),
+                (s * 0.156, y + 0.033, 0.045),
+            ],
+            [0.003, 0.008, 0.001],
+        )
+    for j in range(2):
+        x = s * (0.047 + j * 0.053)
+        loft(
+            S,
+            "44382f",
+            [
+                (1.077, 0.026, 0.021, x, 0.129 - j * 0.011),
+                (1.169, 0.027, 0.023, x, 0.13 - j * 0.011),
+                (1.185, 0.024, 0.019, x, 0.125 - j * 0.011),
+            ],
+            8,
+        )
+        loft(
+            S,
+            "615044",
+            [
+                (1.14, 0.027, 0.024, x, 0.13 - j * 0.011),
+                (1.18, 0.027, 0.023, x, 0.13 - j * 0.011),
+            ],
+            8,
+        )
     # Mangas y guanteletes
     U = "Upper" + k
     F = "Fore" + k
@@ -298,22 +369,21 @@ for s, k in [(-1, "R"), (1, "L")]:
             (1.469, 0.033, 0.034, x, 0),
         ],
     )
-    for j in range(3):
-        y = 1.269 + j * 0.052
-        loft(
-            U,
-            [navy, steel, navy][j],
-            [
-                (y, 0.092, 0.102, x, 0),
-                (y + 0.046, 0.094, 0.104, x, 0),
-                (y + 0.098, 0.052, 0.076, x, 0),
-            ],
-        )
-        loft(
-            U,
-            [red, ink, gold][j],
-            [(y, 0.094, 0.104, x, 0), (y + 0.012, 0.094, 0.104, x, 0)],
-        )
+    loft(
+        U,
+        navy,
+        [
+            (1.218, 0.082, 0.085, x, 0),
+            (1.243, 0.086, 0.091, x, 0),
+            (1.265, 0.081, 0.086, x, 0),
+            (1.31, 0.092, 0.096, x, 0),
+            (1.38, 0.097, 0.095, x, 0),
+            (1.445, 0.084, 0.081, x, 0),
+            (1.476, 0.04, 0.053, x, 0),
+        ],
+        20,
+    )
+    loft(U, red, [(1.215, 0.084, 0.086, x, 0), (1.227, 0.085, 0.088, x, 0)], 20)
     loft(
         F,
         shade,
@@ -329,12 +399,45 @@ for s, k in [(-1, "R"), (1, "L")]:
         r = 0.052 + 0.007 * j
         loft(
             F,
-            [gold, steel, navy, steel][j],
+            ["5f4937", "382e2a", "443831", "382e2a"][j],
             [(y, r, r, x, 0), (y + 0.043, r + 0.006, r + 0.006, x, 0)],
             8,
         )
     cord(F, gold, [(x + s * 0.059, 0.899, 0), (x + s * 0.079, 1.045, 0)], 0.007)
-    oval(M, ink, x, 0.799, 0, 0.052, 0.077, 0.055)
+    loft(
+        M,
+        ink,
+        [
+            (0.745, 0.035, 0.043, x, 0),
+            (0.772, 0.054, 0.059, x, 0),
+            (0.817, 0.046, 0.053, x, 0),
+            (0.861, 0.039, 0.046, x, 0),
+        ],
+    )
+    for j in range(4):
+        z = 0.039 - 0.026 * j
+        cord(
+            M,
+            steel,
+            [
+                (x + s * 0.029, 0.813, z * 0.75),
+                (x + s * 0.047, 0.776, z),
+                (x + s * 0.033, 0.753, z),
+            ],
+            [0.006, 0.012, 0.008],
+            6,
+        )
+        cord(
+            M,
+            skin,
+            [
+                (x - s * 0.034, 0.75, z),
+                (x - s * 0.051, 0.767, z),
+                (x - s * 0.049, 0.788, z),
+            ],
+            0.012,
+            7,
+        )
     for j in range(4):
         oval(M, navy, x - s * 0.014, 0.76, 0.039 - 0.025 * j, 0.043, 0.032, 0.015, 6)
     oval(M, ink, x - s * 0.041, 0.80, 0.038, 0.034, 0.046, 0.027, 7)
@@ -392,7 +495,35 @@ for s, k in [(-1, "R"), (1, "L")]:
         ],
     )
     loft(K, gold, [(0.272, 0.076, 0.083, x, -0.004), (0.285, 0.078, 0.084, x, -0.004)])
-    oval(K, steel, x, 0.465, 0.05, 0.071, 0.077, 0.043)
+    # Rodillera facetada y refuerzo del empeine
+    loft(
+        K,
+        steel,
+        [
+            (0.402, 0.026, 0.015, x, 0.079),
+            (0.456, 0.069, 0.028, x, 0.07),
+            (0.503, 0.063, 0.025, x, 0.064),
+            (0.523, 0.044, 0.017, x, 0.06),
+        ],
+        8,
+    )
+    cord(
+        K,
+        gold,
+        [(x - s * 0.055, 0.49, 0.078), (x, 0.457, 0.102), (x + s * 0.055, 0.49, 0.078)],
+        0.005,
+    )
+    for j in range(3):
+        cord(
+            D,
+            steel,
+            [
+                (x - 0.058, 0.064, 0.144 - 0.032 * j),
+                (x, 0.087 + 0.009 * j, 0.135 - 0.032 * j),
+                (x + 0.058, 0.064, 0.127 - 0.032 * j),
+            ],
+            0.006,
+        )
     loft(
         D,
         ink,
@@ -430,19 +561,39 @@ for s in [-1, 0, 1]:
             (x, 1.27 + abs(x), -0.162),
         ],
     )
-loft(B, ink, [(1.412, 0.083, 0.083, 0, 0), (1.559, 0.082, 0.084, 0, 0)])
-for j, c in enumerate([wine, red, red]):
-    y = 1.419 + j * 0.038
-    loft(
-        B,
-        c,
-        [
-            (y, 0.156, 0.146, 0, 0),
-            (y + 0.032, 0.175, 0.161, 0, -0.005),
-            (y + 0.061, 0.148, 0.147, 0, 0),
-        ],
-        16,
-    )
+# Cuello drapeado, sin aros rígidos
+for j in range(22):
+    t = j / 21
+    row = []
+    for i in range(36):
+        a = 2 * pi * i / 36
+        y = 1.415 + 0.128 * t - 0.047 * max(0, sin(a)) ** 2 + 0.012 * sin(a * 2 + 3 * t)
+        radius = (
+            0.165
+            - 0.081 * t
+            + 0.009 * sin(14 * t + a * 2)
+            + 0.005 * sin(22 * t + 3 * a)
+        )
+        row.append(
+            v(
+                (radius * cos(a), y, radius * sin(a) + 0.028 * max(0, sin(a))),
+                wine if j in (0, 6, 14) else red,
+                B,
+            )
+        )
+    if j:
+        bridge(prev, row)
+    prev = row
+loft(
+    B,
+    shade,
+    [
+        (1.455, 0.09, 0.091, 0, 0),
+        (1.481, 0.083, 0.09, 0, 0),
+        (1.52, 0.062, 0.079, 0, 0),
+    ],
+    20,
+)
 # Dos cintas divididas en tres segmentos con pesos interpolados.
 for s, k in [(-1, "R"), (1, "L")]:
     prev = []
@@ -455,7 +606,7 @@ for s, k in [(-1, "R"), (1, "L")]:
             mapping["Silk" + k + str(b + 1)] = mix
         row = []
         for j in range(4):
-            x = (j / 3 - 0.5) * (0.103 - 0.014 * t)
+            x = (j / 3 - 0.5) * (0.066 - 0.012 * t)
             row.append(
                 v(
                     (
@@ -472,153 +623,279 @@ for s, k in [(-1, "R"), (1, "L")]:
                 face = (prev[j], row[j], row[j + 1], prev[j + 1])
                 faces.append(face)
         prev = row
-# Cara, máscara y ojos con pupilas y brillos
-loft(
-    H,
-    skin,
-    [
-        (1.511, 0.037, 0.063, 0, 0.04),
-        (1.546, 0.091, 0.099, 0, 0.03),
-        (1.607, 0.127, 0.124, 0, 0.012),
-        (1.714, 0.13, 0.129, 0, 0),
-        (1.783, 0.105, 0.104, 0, 0),
-        (1.822, 0.034, 0.042, 0, 0),
-    ],
-    16,
-)
-loft(
-    H,
-    ink,
-    [
-        (1.514, 0.084, 0.103, 0, 0.021),
-        (1.563, 0.124, 0.139, 0, 0.012),
-        (1.615, 0.131, 0.133, 0, 0.012),
-    ],
-    16,
-)
-for s in [-1, 1]:
-    oval(H, skin, s * 0.126, 1.634, 0, 0.024, 0.047, 0.025, 7)
-    oval(H, gold, s * 0.139, 1.587, 0.006, 0.01, 0.022, 0.01, 6)
-    oval(H, "fff4de", s * 0.055, 1.65, 0.123, 0.041, 0.018, 0.009)
-    oval(H, ink, s * 0.051, 1.651, 0.131, 0.016, 0.019, 0.006, 8)
-    oval(H, gold, s * 0.051, 1.65, 0.137, 0.009, 0.011, 0.003, 7)
-    oval(H, "ffffff", s * 0.048, 1.656, 0.14, 0.004, 0.004, 0.002, 6)
-    cord(
-        H,
-        ink,
-        [
-            (s * 0.018, 1.665, 0.136),
-            (s * 0.066, 1.672, 0.13),
-            (s * 0.106, 1.682, 0.092),
-        ],
-        [0.005, 0.009, 0.001],
-        5,
-    )
-    cord(
-        H,
-        wine,
-        [(s * 0.085, 1.64, 0.109), (s * 0.068, 1.609, 0.125)],
-        [0.006, 0.002],
-        5,
-    )
-loft(H, ink, [(1.681, 0.14, 0.14, 0, 0), (1.747, 0.14, 0.14, 0, 0)], 16)
-panel(
-    H,
-    gold,
-    [(-0.02, 1.712, 0.142), (0, 1.735, 0.143), (0.02, 1.712, 0.142), (0, 1.69, 0.143)],
-)
-oval(H, hair, 0, 1.765, -0.029, 0.156, 0.12, 0.158, 14)
-for i in range(16):
-    a = i * pi / 8
-    x = cos(a)
-    z = sin(a)
-    end = 1.535 + 0.132 * max(0, z) + 0.04 * (i % 2)
-    cord(
-        H,
-        hair2 if i % 4 == 0 else hair,
-        [
-            (0.102 * x, 1.803, 0.098 * z - 0.03),
-            (0.137 * x, 1.741, 0.137 * z - 0.031),
-            (0.162 * x, end + 0.055, 0.141 * z - 0.044),
-            (0.175 * x, end, 0.122 * z - 0.075),
-        ],
-        [0.048, 0.052, 0.033, 0.001],
-        6,
-    )
-for s in [-1, 1]:
-    cord(
-        H,
-        hair,
-        [
-            (0.018 * s, 1.833, 0.07),
-            (0.065 * s, 1.762, 0.131),
-            (0.103 * s, 1.662, 0.111),
-            (0.118 * s, 1.559, 0.088),
-        ],
-        [0.044, 0.046, 0.026, 0.001],
-        7,
-    )
-    cord(
-        H,
-        hair2,
-        [(0, 1.85, 0.051), (0.046 * s, 1.77, 0.133), (0.104 * s, 1.698, 0.124)],
-        [0.036, 0.027, 0.001],
-        7,
-    )
+# Placa de cintura, hebilla y ribetes
+for width, h, z, c in [
+    (0.058, 0.041, 0.15, ink),
+    (0.048, 0.034, 0.157, gold),
+    (0.039, 0.023, 0.161, bronze),
+]:
+    loft(P, c, [(1.01 - h, width, 0.011, 0, z), (1.01 + h, width, 0.011, 0, z)], 8)
 finish("Body")
-# Peinados intercambiables
-for style in range(3):
-    if style == 0:
-        oval("Pony", red, 0, 1.82, -0.14, 0.066, 0.067, 0.06)
-        oval("Pony", gold, 0, 1.839, -0.167, 0.062, 0.059, 0.035)
-        for i in range(9):
-            a = i * 2 * pi / 9
-            x = 0.106 * cos(a)
-            y = 0.094 * sin(a)
-            cord(
-                "Pony",
-                hair if i % 3 else hair2,
-                [
-                    (0, 1.837, -0.166),
-                    (x * 0.56, 1.89 + y * 0.6, -0.237),
-                    (x, 1.831 + y, -0.332),
-                    (x * 1.2, 1.682 + y, -0.383),
-                    (x * 0.9, 1.571 + y, -0.456),
-                ],
-                [0.024, 0.047, 0.048, 0.036, 0.001],
-                7,
+# Retratos adultos con topología hm08. Posiciones relativas al centro de los ojos.
+import json, random
+
+anatomy = json.loads((root / "art/heads.json").read_text())
+
+
+def shade_vertex(i, strength, tint=(1, 1, 1)):
+    colors[i] = tuple(
+        min(1, max(0.0001, c * k * strength)) for c, k in zip(colors[i], tint)
+    ) + (1.0,)
+
+
+def gaussian(x, y):
+    return math.exp(-x * x - y * y)
+
+
+def strand(b, points, width, depth, col, segments=7):
+    # Mechón de sección lenticular que se afina en la punta.
+    prev = []
+    for j, p in enumerate(points):
+        t = j / (len(points) - 1)
+        tangent = Vector(points[min(j + 1, len(points) - 1)]) - Vector(
+            points[max(j - 1, 0)]
+        )
+        axis = tangent.cross(Vector((0, 0, 1))).normalized()
+        depthAxis = axis.cross(tangent).normalized()
+        row = []
+        for k in range(segments):
+            a = 2 * pi * k / segments
+            q = (
+                Vector(p)
+                + width * cos(a) * axis * (1 - t**3 * 0.99)
+                + depth * sin(a) * depthAxis * (1 - t**2 * 0.99)
             )
-    elif style == 1:
-        for i in range(15):
-            a = i * 2.4
-            x = cos(a)
-            z = sin(a)
+            i = v(q, col, b)
+            shade_vertex(i, (0.78 + 0.22 * sin(3 * a)) * (1 - 0.45 * t))
+            row.append(i)
+        if prev:
+            bridge(prev, row)
+        prev = row
+
+
+for style, head in enumerate(anatomy["heads"]):
+    rng = random.Random(782 + style)
+    y0 = 1.668
+    z0 = 0.065
+    faceColor = ["dca07d", "d2a283", "955835", "c28a6c", "e4aa8d", "af7553"][style]
+    hairColor = ["251d21", "635c57", "241813", "191c22", "492421", "1e1715"][style]
+    iris = ["463426", "6e573a", "33221a", "364848", "452820", "56412b"][style]
+    off = len(verts)
+    for x, y, z in head:
+        ax = abs(x)
+        # Sombra de los párpados, pómulos, nariz, labios y barba corta.
+        mouth = (
+            gaussian((x / 0.022) ** 2, (y - head[464][1]) / 0.0068) if z > 0.016 else 0
+        )
+        line = (
+            gaussian(x / 0.020, (y - head[464][1] + 0.0008) / 0.0015)
+            if z > 0.021
+            else 0
+        )
+        socket = gaussian((ax - 0.0325) / 0.022, y / 0.012)
+        cheek = gaussian((ax - 0.044) / 0.025, (y + 0.025) / 0.019)
+        beard = 0
+        if style in (2, 5) and y < -0.034 and z > -0.04:
+            beard = min(1, max(0, (-y - 0.081 + ax * 0.66) * 75)) * (
+                0.33 if style == 2 else 0.65
+            )
+        i = v((x, y + y0, z + z0), faceColor, H)
+        shade_vertex(
+            i,
+            (0.93 + 0.08 * rng.random())
+            * (1 - 0.36 * socket - 0.29 * mouth - 0.46 * line - beard)
+            * (1 - 0.32 * gaussian(x / 0.017, (y + 0.044) / 0.004)),
+            (1, 0.99 - 0.19 * cheek - 0.57 * mouth, 0.97 - 0.11 * cheek - 0.25 * mouth),
+        )
+    faces.extend(tuple(off + j for j in f) for f in anatomy["faces"])
+    for side in (-1, 1):
+        # La abertura del párpado delimita el globo ocular.
+        x = side * 0.0325
+        oval(H, "c0b6a7", x, y0, z0 + 0.002, 0.016, 0.0145, 0.0155, 16)
+        oval(H, "191716", x, y0, z0 + 0.0169, 0.0064, 0.0064, 0.0015, 14)
+        oval(H, iris, x, y0, z0 + 0.01765, 0.0057, 0.0057, 0.0014, 14)
+        oval(H, "0d0d0d", x, y0, z0 + 0.0184, 0.0029, 0.003, 0.0012, 12)
+        oval(
+            H,
+            "faf9ec",
+            x - 0.0016,
+            y0 + 0.002,
+            z0 + 0.0196,
+            0.00085,
+            0.00085,
+            0.00035,
+            7,
+        )
+        points = []
+        for j in range(9):
+            u = 0.014 + 0.005 * j
+            y = (
+                0.014
+                + 0.007 * sin(j * 0.33)
+                + [0, -0.002, 0.001, 0, 0.001, -0.001][style]
+            )
+            depth = max(
+                (c for a, b, c in head if abs(a - u) < 0.005 and abs(b - y) < 0.006),
+                default=0.014,
+            )
+            points.append((side * u, y + y0, z0 + depth + 0.0032))
+        cord(
+            H,
+            hairColor,
+            points,
+            [0.001, 0.003, 0.0033, 0.0031, 0.0029, 0.0024, 0.002, 0.001, 0.0004],
+            6,
+            0.82,
+        )
+        if style in (0, 4):
             cord(
                 H,
-                hair if i % 4 else hair2,
+                "b38d53",
                 [
-                    (0, 1.775, 0),
-                    (0.09 * x, 1.838, 0.09 * z - 0.03),
-                    (0.204 * x, 1.932 + 0.057 * cos(i * 5), 0.18 * z - 0.11),
+                    (side * 0.081, 1.628, 0.014),
+                    (side * 0.083, 1.608, 0.014),
+                    (side * 0.081, 1.594, 0.014),
                 ],
-                [0.061, 0.071, 0.001],
+                [0.001, 0.002, 0.0005],
                 6,
             )
-    else:
-        for s in [-1, 1]:
-            oval(H, hair, s * 0.143, 1.815, -0.071, 0.086, 0.093, 0.088)
-            oval(H, gold, s * 0.17, 1.827, -0.1, 0.073, 0.029, 0.058)
-            for i in range(3):
-                cord(
-                    "Pony",
-                    hair2 if i == 1 else hair,
+    # Cabello peinado sobre la superficie del cráneo.
+    thick = [0.009, 0.012, 0.005, 0.006, 0.013, 0.005][style]
+
+    def scalp(a, t, extra=0):
+        c = cos(a)
+        u = sin(a)
+        stop = 1.16 + 0.58 * (1 - c) + 0.098 * sin(3 * a) * c
+        theta = t * stop
+        rad = sin(theta)
+        return Vector(
+            (
+                (0.085 + thick + extra) * rad * u,
+                1.673 + (0.125 + thick + extra) * cos(theta),
+                -0.008 + (0.105 + thick + extra) * rad * c,
+            )
+        )
+
+    for j in range(15):
+        row = []
+        for k in range(60):
+            a = k * pi / 30
+            i = v(scalp(a, 0.001 + j / 14), hairColor, H)
+            shade_vertex(i, 0.72 + 0.36 * rng.random())
+            row.append(i)
+        if j:
+            bridge(row, prev)
+        prev = row
+    for j in range(76):
+        a = j * pi / 38
+        extra = 0.001 + 0.005 * rng.random()
+        length = 0.96 + 0.17 * rng.random()
+        points = [
+            scalp(a + 0.35 * (1 - t), t * length, extra)
+            for t in [0.08, 0.23, 0.45, 0.625, 0.77, 0.91, 1]
+        ]
+        if style == 1:
+            points = [
+                p
+                + Vector(
+                    (0.019 * (1 - t / 6), 0.026 * (1 - t / 6), -0.03 * (1 - t / 6))
+                )
+                for t, p in enumerate(points)
+            ]
+        if style == 4 and cos(a) < 0.63:
+            points.extend(
+                [
+                    Vector((0.099 * sin(a), 1.521, -0.052 + 0.115 * cos(a))),
+                    Vector(
+                        (
+                            0.133 * sin(a),
+                            1.29 + rng.random() * 0.14,
+                            -0.13 + 0.111 * cos(a),
+                        )
+                    ),
+                ]
+            )
+        if style in (0, 4) and 0.48 < cos(a) < 0.76:
+            points.append(Vector((0.099 * sin(a), 1.5 + 0.102 * rng.random(), 0.039)))
+        strand(H, points, 0.006 + 0.004 * rng.random(), 0.005, hairColor, 5)
+    if style in (0, 1, 4):
+        for i in range(21):
+            a = (i - 10) * 0.087
+            hang = 0.016 + rng.random() * 0.033
+            points = [
+                scalp(a - 0.45, 0.33, 0.009),
+                scalp(a - 0.28, 0.61, 0.012),
+                scalp(a, 0.78, 0.012),
+                scalp(a + 0.29, 0.94, 0.013),
+                scalp(a + 0.54, 1, 0.011) + Vector((0.004, -hang, 0.003)),
+            ]
+            strand(H, points, 0.005, 0.003, hairColor, 5)
+    if style in (0, 5):
+        for i in range(19):
+            a = i * 2 * pi / 19
+            points = [
+                (0, 1.773, -0.064),
+                (0.024 * cos(a), 1.782 + 0.02 * sin(a), -0.113),
+                (0.041 * cos(a), 1.79 + 0.03 * sin(a), -0.156),
+            ]
+            if style == 0:
+                points += [
+                    (0.045 * cos(a), 1.639, -0.18 + 0.026 * sin(a)),
+                    (
+                        0.035 * cos(a),
+                        1.39 + 0.09 * rng.random(),
+                        -0.243 + 0.043 * sin(a),
+                    ),
+                ]
+            else:
+                points += [
+                    (0.03 * cos(a), 1.747, -0.13 + 0.023 * sin(a)),
+                    (0, 1.751, -0.096),
+                ]
+            strand("Pony", points, 0.015, 0.014, hairColor)
+    if style == 3:
+        for j in range(18):
+            t = j / 17
+            row = []
+            for k in range(30):
+                a = 0.71 + (2 * pi - 1.42) * k / 29
+                x = (0.135 - 0.019 * sin(t * pi)) * sin(a)
+                z = -0.022 + 0.161 * cos(a)
+                y = 1.422 + t * 0.409
+                if t > 0.78:
+                    q = max(0.01, 1 - ((t - 0.78) / 0.222) ** 2) ** 0.5
+                    x *= q
+                    z = z * q + (1 - q) * 0.064
+                row.append(v((x, y, z), steel if k in (0, 29) else shade, H))
+            if j:
+                for k in range(29):
+                    faces.append((prev[k], prev[k + 1], row[k + 1], row[k]))
+            prev = row
+    if style == 1:
+        loft(
+            H,
+            ink,
+            [
+                (1.53, 0.055, 0.064, 0, 0.024),
+                (1.576, 0.076, 0.092, 0, 0.024),
+                (1.611, 0.083, 0.102, 0, 0.019),
+                (1.637, 0.087, 0.101, 0, 0.018),
+            ],
+            24,
+        )
+    if style in (2, 5):
+        for side, k in [(-1, "R"), (1, "L")]:
+            for j in range(2):
+                y = 1.265 + j * 0.052
+                loft(
+                    "Upper" + k,
+                    [shade, navy][j],
                     [
-                        (s * 0.156, 1.799, -0.077),
-                        (s * 0.191, 1.68, -0.145),
-                        (s * (0.18 + 0.03 * i), 1.464, -0.198),
-                        (s * (0.17 + 0.04 * i), 1.263 + 0.065 * i, -0.282),
+                        (y, 0.099, 0.1, side * 0.243, 0),
+                        (y + 0.043, 0.101, 0.103, side * 0.243, 0),
+                        (y + 0.125, 0.05, 0.069, side * 0.229, 0),
                     ],
-                    [0.043, 0.046, 0.031, 0.001],
+                    18,
                 )
     finish("Style" + str(style))
 # Animación en ejes del juego. Cada rotación se expresa en la base de reposo del hueso.
@@ -626,10 +903,10 @@ basis = {b.name: b.matrix_local.to_quaternion() for b in arm.bones}
 conv = Quaternion((1, 0, 0), pi / 2)
 
 
-def rotate(b, x=0, y=0, z=0):
+def rotate(b, x=0, y=0, z=0, order="YXZ"):
     q = (
         conv
-        @ Euler(tuple(map(radians, (x, y, z))), "YXZ").to_quaternion()
+        @ Euler(tuple(map(radians, (x, y, z))), order).to_quaternion()
         @ conv.inverted()
     )
     pb = obj.pose.bones[b]
@@ -651,11 +928,15 @@ def pose(name, t):
     wave = cos(theta)
     sprint = name in ("sprint", "waterRun")
     loc = name in ["run", "sprint", "climb", "waterRun"]
-    kick = name in ("strike3", "strike6")
+    kick = name in ("strike3", "strike6", "strike7")
     arm_side = -1 if name in ("strike1", "strike4", "strike6") else 1
     attack = name.startswith("strike")
     strike = pulse(t, 0.16, 0.46, 0.91)
     wind = pulse(t, 0, 0.21, 0.47)
+    if kick:
+        # Recoger, extender, mantener el contacto y volver a la guardia.
+        strike = min(1, pulse(t, 0.19, 0.49, 0.97) * 1.16)
+        wind = pulse(t, 0, 0.235, 0.43) + 0.68 * pulse(t, 0.57, 0.78, 1)
     forward = 0
     drop = 0.013
     side = 0.008 * stride
@@ -689,7 +970,12 @@ def pose(name, t):
         side = a * (-0.036 * wind + 0.042 * strike)
         forward = 0.084 * strike - 0.037 * wind
         if kick:
-            lean = a * 16 * strike
+            lean = a * 29 * strike
+            side = -a * (0.08 * strike + 0.053 * wind)
+            if name == "strike7":
+                drop += 0.137 * strike
+                pitch += 22 * strike
+                yaw -= a * 24 * strike
         if name == "strike4":
             drop += 0.105 * strike
             twist -= 15 * strike
@@ -771,6 +1057,9 @@ def pose(name, t):
             spread = 14
         if name == "charge":
             footZ = 0
+        if kick and s != arm_side and name != "strike6":
+            spread = 14 - 10 * strike
+            footZ *= 1 - 0.64 * strike
         down = 0.816 - drop - rise
         bend = acos(clamp(sqrt(down**2 + footZ**2) / 0.816))
         thigh = -math.degrees(atan2(footZ, down) + bend)
@@ -788,13 +1077,19 @@ def pose(name, t):
         if name == "strike6" and s == 1:
             thigh, shin = -51, 98
         if kick and s == arm_side:
-            thigh -= 57 * wind + 94 * strike
-            shin = shin * (1 - strike) + 66 * wind + 9 * strike
-            if name == "strike6":
-                thigh += 26 * strike
-            toe = 21 * strike
-            spread = 10 - 7 * strike
-        rotate("Thigh" + k, thigh, -yaw * 0.86, s * spread)
+            high = name == "strike3"
+            angle = -121 if high else (-86 if name == "strike6" else -66)
+            thigh = thigh * (1 - strike) + angle * strike - 74 * wind
+            shin = shin * (1 - strike) + 94 * wind + 8 * strike
+            toe = -43 * strike
+            spread = 8 + 24 * wind
+            # Orientar la pierna ya extendida hacia el rival desde la cadera.
+            sweep = s * (42 * wind - 8 * strike)
+            rotate("Thigh" + k, thigh, sweep - yaw, s * spread, "ZXY")
+        else:
+            rotate(
+                "Thigh" + k, thigh, -yaw * 0.86, s * spread, "ZXY" if kick else "YXZ"
+            )
         rotate("Shin" + k, shin)
         rotate("Foot" + k, toe - thigh - shin, 0, -s * spread * 0.72)
         # Hombros, codos y muñecas
@@ -909,10 +1204,11 @@ lengths = {
     "charge": 30,
     "strike1": 10,
     "strike2": 10,
-    "strike3": 15,
+    "strike3": 20,
+    "strike7": 19,
     "strike4": 9,
     "strike5": 11,
-    "strike6": 14,
+    "strike6": 20,
     "block": 30,
     "cast": 20,
     "throw": 10,
@@ -935,7 +1231,7 @@ obj.animation_data.action = bpy.data.actions["idle"]
 sc.frame_set(1)
 for ob in sc.objects:
     ob.select_set(True)
-    if ob.name in ["Style1", "Style2"]:
+    if ob.name.startswith("Style") and ob.name != "Style0":
         ob.hide_set(True)
 bpy.ops.wm.save_as_mainfile(filepath=str(root / "art" / "Kasumi.blend"), compress=True)
 bpy.ops.export_scene.gltf(

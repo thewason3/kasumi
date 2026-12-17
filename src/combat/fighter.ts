@@ -1,3 +1,4 @@
+import { ninjas } from "./ninjas";
 import { Traversal } from "../physics/traversal";
 import { halfSegment, radius, limitFall } from "../physics/landing";
 import { sound, rush } from "../engine/sound";
@@ -21,10 +22,11 @@ export const duration = { dash: 1.65, throw: 1.1, cast: 4, swap: 10 };
 export const moves = [
   { name: "Puño derecho", time: 0.28, damage: 13, push: 3.7 },
   { name: "Puño izquierdo", time: 0.28, damage: 13, push: 3.7 },
-  { name: "Patada", time: 0.39, damage: 22, push: 15 },
+  { name: "Patada alta", time: 0.49, damage: 22, push: 15 },
   { name: "Gancho bajo", time: 0.27, damage: 9, push: 3 },
   { name: "Ascendente", time: 0.32, damage: 11, push: 2 },
-  { name: "Remate aéreo", time: 0.45, damage: 19, push: 24 },
+  { name: "Patada aérea", time: 0.49, damage: 19, push: 24 },
+  { name: "Barrido", time: 0.46, damage: 16, push: 9 },
 ];
 export const hits: {
   victim: Fighter;
@@ -49,7 +51,23 @@ export class Fighter {
   wall = false;
   charge = false;
   focus = 0;
-  element = 0;
+  identity = 0;
+  get ninja() {
+    return ninjas[this.identity];
+  }
+  private selected = 0;
+  get element() {
+    return this.selected;
+  }
+  set element(id: number) {
+    if (this.ninja.arts.includes(id)) this.selected = id;
+  }
+  equip(identity: number) {
+    this.identity = identity;
+    this.element = this.ninja.arts[0];
+    this.casting = this.element;
+  }
+  directKick = false;
   casting = 0;
   castCooldown = 4;
   empowered = false;
@@ -90,7 +108,7 @@ export class Fighter {
     x: number,
     z: number,
   ) {
-    this.element = id % 5;
+    this.equip(id);
     this.rig = new Rig(
       [0xf33228, 0x8c55fb, 0xffae1a, 0x15ddc1, 0xe74794, 0x79cc36][id],
       id,
@@ -279,10 +297,21 @@ export class Fighter {
     ) {
       const delta = this.opponent.p.sub(p);
       const height = Math.abs(delta.y);
+      const dive = this.directKick && this.combo === 6 && delta.y < 0;
+      if (
+        dive &&
+        this.poseTime < 0.5 &&
+        !this.fired &&
+        height < 2.6 &&
+        !blocked(p, this.opponent.p)
+      ) {
+        const remaining = Math.max(0.05, this.length * 0.46 - this.elapsed);
+        vy = Math.min(vy, Math.max(-10, (delta.y + 0.43) / remaining));
+      }
       delta.y = 0;
       const gap = delta.length();
       if (
-        height < 1.3 &&
+        height < (dive ? 2.6 : 1.3) &&
         gap < 5.5 &&
         gap > 0.01 &&
         !blocked(p, this.opponent.p)
@@ -387,7 +416,11 @@ export class Fighter {
     } else this.parry = 0;
     this.guarding = ready;
   }
-  strike(enemy: Fighter | undefined, forward: T.Vector3) {
+  strike(
+    enemy: Fighter | undefined,
+    forward: T.Vector3,
+    kick: 0 | 3 | 6 | 7 = 0,
+  ) {
     if (
       this.hurt > 0 ||
       this.action ||
@@ -398,9 +431,13 @@ export class Fighter {
     this.charge = false;
     this.opponent = enemy;
     this.entryRight.set(-forward.z, 0, forward.x).normalize();
-    this.start("strike", enemy ? enemy.p.sub(this.p) : forward);
+    this.start("strike", enemy ? enemy.p.sub(this.p) : forward, kick);
   }
-  start(kind: "strike" | "cast" | "throw", aim: T.Vector3) {
+  start(
+    kind: "strike" | "cast" | "throw",
+    aim: T.Vector3,
+    kick: 0 | 3 | 6 | 7 = 0,
+  ) {
     if (
       this.guarding ||
       this.action ||
@@ -410,10 +447,14 @@ export class Fighter {
       return;
     this.approach = 0;
     if (kind === "strike") {
+      this.directKick = !!kick;
       this.combo =
-        this.chain > 0 && this.comboTarget && this.comboTarget === this.opponent
-          ? (this.combo % moves.length) + 1
-          : 1;
+        kick ||
+        (this.chain > 0 &&
+        this.comboTarget &&
+        this.comboTarget === this.opponent
+          ? (this.combo % 6) + 1
+          : 1);
       this.comboTarget = undefined;
       this.chain = 0.86;
       if (this.opponent)
@@ -457,26 +498,34 @@ export class Fighter {
       burst(hand, arts[this.casting].color, 5, 1, 0.125, 0.16, 1, 0.23);
     }
     if (this.action.startsWith("strike")) {
-      const kick = this.combo === 3 || this.combo === 6;
+      const kick = this.combo === 3 || this.combo >= 6;
+      const height =
+        this.combo === 7
+          ? -0.46
+          : this.combo === 3
+            ? 0.32
+            : this.combo === 6
+              ? -0.09
+              : 0.26;
       const phase = this.poseTime;
       const swingStart = this.approach + 0.36 * (this.length - this.approach);
       if (this.elapsed >= swingStart && this.elapsed - dt < swingStart) {
         ripple(
-          this.p.addScaledVector(up, kick ? 0.06 : 0.33),
+          this.p.addScaledVector(up, height),
           kick ? 0xffb02c : 0xffedc1,
-          kick ? 1.42 : 1.12,
+          kick ? 1.16 : 0.74,
           0.16,
           this.dir,
           this.combo === 2 ? -0.32 : 0.22,
         );
-        if (!this.id) rush(3200, 0.19, 0.23);
+        if (!this.id) rush(kick ? 1350 : 3200, kick ? 0.29 : 0.15, 0.22);
       }
       if (!this.fired && phase >= 0.43 && phase <= 0.68) {
         const p = this.p;
         const center = p
           .clone()
           .addScaledVector(this.dir, kick ? 0.85 : 0.74)
-          .addScaledVector(up, kick ? 0.08 : 0.31);
+          .addScaledVector(up, height);
         // Ventana de contacto breve. Un golpe no puede dañar dos veces ni atravesar un muro.
         const contacts: Fighter[] = [];
         world.intersectionsWithShape(
@@ -506,7 +555,7 @@ export class Fighter {
           this.fired = true;
           const move = moves[this.combo - 1];
           if (victim.receiveStrike(this, move)) {
-            this.comboTarget = victim;
+            if (!this.directKick) this.comboTarget = victim;
             if (this.combo === 5 && victim.hp) {
               // El impulso compartido permite continuar sin teletransportar las cápsulas.
               for (const f of [this, victim]) {
@@ -516,7 +565,12 @@ export class Fighter {
               }
             }
             if (this.combo === 6) victim.push.y = -10;
-            burst(center, 0xfff7aa, 18, 5, 0.075, 0.18, 0.35);
+            if (this.combo === 7) victim.hurt = 0.29;
+            if (kick && (!this.id || !victim.id)) {
+              sound(93, 34, 0.18, 0.24);
+              impact.freeze = 0.048;
+            }
+            burst(center, 0xfff7aa, 10, 5, 0.049, 0.18, 0.35);
           }
         }
       }
@@ -593,8 +647,8 @@ export class Fighter {
         this.p.sub(from.p).setY(0).normalize().multiplyScalar(force),
       );
       this.push.y = force * 0.055;
-      burst(this.p, 0xffc238, 26, 7, 0.09);
-      burst(this.p, 0xffffda, 14, 5, 0.06);
+      burst(this.p, 0xffc238, 12, 6, 0.06);
+      burst(this.p, 0xffffda, 7, 5, 0.04);
       if (!this.id || !from.id) {
         impact.shake = force >= 15 ? 0.085 : 0.035;
         impact.freeze = force >= 15 ? 0.032 : 0.014;

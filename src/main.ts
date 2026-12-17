@@ -1,3 +1,4 @@
+import { ninjas } from "./combat/ninjas";
 import { clash, release, clearElements, arts } from "./combat/elements";
 import { Avatar, roster } from "./animation/avatar";
 import { separateLandings } from "./physics/landing";
@@ -148,7 +149,8 @@ let player: Fighter,
   started = false;
 let lock: Fighter | undefined;
 let melee: Fighter | undefined;
-let buffer = 0,
+let kickBuffer = 0,
+  buffer = 0,
   castBuffer = 0,
   chargeTimer = 0;
 const slider = el("sensitivity") as HTMLInputElement;
@@ -203,11 +205,12 @@ function pause(end = false) {
   if (!running) return;
   running = false;
   input.active = false;
-  buffer = castBuffer = chargeTimer = 0;
+  kickBuffer = buffer = castBuffer = chargeTimer = 0;
   el("skills").classList.remove("selecting");
   el("elements").classList.remove("selecting");
   melee = undefined;
   finished = end;
+  el("lineup").hidden = !end;
   input.clear();
   if (document.pointerLockElement) document.exitPointerLock();
   el("menu").hidden = false;
@@ -243,7 +246,7 @@ window.addEventListener("keydown", (e) => {
   if (e.code === "Escape" || e.code === "KeyP") pause();
 });
 
-let facing = -0.53,
+let facing = -0.55,
   demo = Infinity,
   dragStart = 0;
 const preview = el("preview"),
@@ -265,7 +268,11 @@ play.onclick = () => {
   if (!started) {
     camera.clearViewOffset();
     player.rig.root.rotation.y = Math.PI;
-    preview.hidden = combo.hidden = true;
+    preview.hidden =
+      combo.hidden =
+      el("lineup").hidden =
+      el("portrait").hidden =
+        true;
     demo = Infinity;
   }
   if (finished) {
@@ -283,6 +290,7 @@ play.onclick = () => {
     brains = fighters.slice(1).map((f) => new Brain(f));
     view.reset();
   }
+  el("lineup").hidden = true;
   unlock();
   sound(330, 660, 0.3);
   started = running = input.active = true;
@@ -325,11 +333,12 @@ const slot = el("skills").children[4] as HTMLElement;
 const school = el("schools"),
   elements = el("elements");
 function select(id: number) {
+  if (!player.ninja.arts.includes(id)) return;
   const art = arts[id];
   player.element = id;
   for (const row of [school, elements]) {
     Array.from(row.children).forEach((item, i) =>
-      item.setAttribute("aria-pressed", String(i === id)),
+      item.setAttribute("aria-pressed", String(player.ninja.arts[i] === id)),
     );
   }
   const hue = "#" + art.color.toString(16).padStart(6, "0");
@@ -347,8 +356,54 @@ function select(id: number) {
     arts[(id + 1) % 5].label.toLowerCase();
 }
 function setupArts() {
+  const rigs = fighters.map((f) => f.rig);
+  const lineup = el("lineup");
+  function pick(id: number) {
+    if (started && !finished) return;
+    // La ranura 0 conserva el control local. Intercambiamos los modelos y las identidades.
+    fighters.forEach((f, slot) => {
+      const identity = slot === 0 ? id : slot === id ? 0 : slot;
+      f.rig = rigs[identity];
+      f.equip(identity);
+    });
+    Array.from(lineup.children).forEach((b, i) =>
+      b.setAttribute("aria-pressed", String(i === id)),
+    );
+    el("hero").textContent = el("portrait").textContent = player.ninja.name;
+    demo = Infinity;
+    loadArts();
+  }
+  ninjas.forEach(({ name }, id) => {
+    const b = document.createElement("button");
+    b.textContent = name;
+    b.onclick = () => pick(id);
+    lineup.append(b);
+  });
+  pick(0);
+  let scrollAt = 0;
+  window.addEventListener(
+    "wheel",
+    (e) => {
+      if (!running || input.cursor || e.ctrlKey || !e.deltaY) return;
+      e.preventDefault();
+      if (performance.now() < scrollAt) return;
+      scrollAt = performance.now() + 95;
+      const list = player.ninja.arts;
+      select(
+        list[
+          (list.indexOf(player.element) + Math.sign(e.deltaY) + list.length) %
+            list.length
+        ],
+      );
+    },
+    { passive: false },
+  );
+}
+function loadArts() {
   for (const row of [school, elements]) {
-    arts.forEach((art, id) => {
+    row.replaceChildren();
+    player.ninja.arts.forEach((id, key) => {
+      const art = arts[id];
       const node = document.createElement("button");
       node.type = "button";
       node.style.setProperty(
@@ -370,7 +425,7 @@ function setupArts() {
         '"/></svg><span>' +
         art.label +
         "</span>" +
-        (row === elements ? "<kbd>" + (id + 1) + "</kbd>" : "");
+        ("<kbd>" + (key + 1) + "</kbd>");
       node.onclick = () => {
         if (row === elements && !input.cursor) return;
         select(id);
@@ -382,19 +437,7 @@ function setupArts() {
       row.appendChild(node);
     });
   }
-  select(0);
-  let scrollAt = 0;
-  window.addEventListener(
-    "wheel",
-    (e) => {
-      if (!running || input.cursor || e.ctrlKey || !e.deltaY) return;
-      e.preventDefault();
-      if (performance.now() < scrollAt) return;
-      scrollAt = performance.now() + 95;
-      select((player.element + Math.sign(e.deltaY) + 5) % 5);
-    },
-    { passive: false },
-  );
+  select(player.element);
 }
 function step() {
   if (!running) return;
@@ -455,7 +498,8 @@ function step() {
     const distance = delta.length();
     return (
       enemy.hp > 0 &&
-      Math.abs(delta.y) < 1.25 &&
+      Math.abs(delta.y) <
+        (!player.ground && (keys.has("KeyK") || kickBuffer > 0) ? 2.6 : 1.25) &&
       distance <= 5 &&
       (enemy === lock ||
         delta.setY(0).normalize().dot(front) >
@@ -485,13 +529,16 @@ function step() {
     player.strike(counter, front);
     buffer = 0;
   }
-  if (player.guarding) buffer = 0;
+  if (player.guarding) kickBuffer = buffer = 0;
   if (melee && !lock && melee.p.distanceTo(p) < 3 && player.chain > 0)
     shot.copy(melee.p.sub(origin)).normalize();
+  if (keys.has("KeyK")) kickBuffer = 0.27;
   if (keys.has("hit") || keys.has("KeyJ")) buffer = 0.23;
   for (const key of keys) {
-    if (/^Digit[1-5]$/.test(key)) {
-      select(Number(key.slice(-1)) - 1);
+    if (/^Digit[12]$/.test(key)) {
+      const id = player.ninja.arts[Number(key.slice(-1)) - 1];
+      if (id === undefined) continue;
+      select(id);
       keys.add("KeyE");
     }
   }
@@ -516,7 +563,9 @@ function step() {
     } else castBuffer = Math.max(0, castBuffer - dt);
   }
   buffer = Math.max(0, buffer - dt);
-  const attack = buffer > 0 || input.down("hit") || input.down("KeyJ");
+  kickBuffer = Math.max(0, kickBuffer - dt);
+  const attack =
+    kickBuffer > 0 || buffer > 0 || input.down("hit") || input.down("KeyJ");
   if (
     attack &&
     !player.guarding &&
@@ -526,8 +575,12 @@ function step() {
     !keys.has("KeyE") &&
     !keys.has("KeyF")
   ) {
-    player.strike(melee, front);
-    buffer = 0;
+    player.strike(
+      melee,
+      front,
+      kickBuffer > 0 ? (!player.ground ? 6 : input.down("KeyS") ? 7 : 3) : 0,
+    );
+    kickBuffer = buffer = 0;
   }
   if (keys.has("KeyQ")) player.start("throw", shot);
   if (player.action === "cast" && !player.fired && (lock || input.manual)) {
@@ -680,9 +733,10 @@ function hud() {
             ? "Bloqueo · Daño reducido"
             : "Guardia"
           : punching
-            ? player.combo + " / 6   ·   " + moves[player.combo - 1].name
+            ? (player.directKick ? "" : player.combo + " / 6   ·   ") +
+              moves[player.combo - 1].name
             : melee
-              ? "Clic izq. · Taijutsu"
+              ? "Clic · Combo　 K · Patada"
               : input.autoYaw !== undefined
                 ? "Avance automático · X para parar"
                 : input.down("KeyV")
@@ -716,7 +770,8 @@ function draw(delta: number, alpha = 1) {
         root.position.lerp(f.previous, 1 - alpha);
       const angle =
         !started && f === player
-          ? facing + 0.12 * Math.sin(clock.value * 0.72)
+          ? (Number.isFinite(demo) ? -1.31 : facing) +
+            0.12 * Math.sin(clock.value * 0.72)
           : Math.atan2(f.dir.x, f.dir.z);
       root.rotation.y +=
         Math.atan2(
@@ -742,8 +797,12 @@ function draw(delta: number, alpha = 1) {
         if (idx >= 0) {
           action = "strike" + (idx + 1);
           phase = t / moves[idx].time;
-          demo += delta * 0.65;
-        } else demo = Infinity;
+          demo += delta * 0.56;
+          el("portrait").textContent = moves[idx].name;
+        } else {
+          demo = Infinity;
+          el("portrait").textContent = player.ninja.name;
+        }
       }
       f.rig.update(
         dtAnim,
@@ -757,7 +816,7 @@ function draw(delta: number, alpha = 1) {
         f.hurt,
         Math.max(0, f.cd.dash - (duration.dash - 0.17)),
         f.chain > 0 || (f === player && !!melee),
-        !!context || f === player || f.p.distanceToSquared(player.p) < 225,
+        !!context || f === player || f.p.distanceToSquared(player.p) < 400,
       );
       f.aura.visible = f.charge;
       f.aura.position.copy(f.p);
@@ -821,7 +880,7 @@ function draw(delta: number, alpha = 1) {
         (!!player.opponent && player.action.startsWith("strike")),
     );
   else {
-    camera.position.copy(player.p).add(new V(-0.43, 0.39, 2.41));
+    camera.position.copy(player.p).add(new V(-0.43, 0.28, 2.49));
     camera.lookAt(player.p.add(new V(0, -0.06, 0)));
     camera.setViewOffset(
       innerWidth,
@@ -849,7 +908,7 @@ async function init() {
   ]);
   spawns.forEach(([x, z], id) => {
     const f = new Fighter(id, x, z);
-    if (data) f.rig.useAvatar(new Avatar(data, id, !!context));
+    if (data) f.rig.useAvatar(new Avatar(data, id));
     if (!context) {
       const shadow = new T.Mesh(
         shadowShape,
@@ -876,7 +935,7 @@ async function init() {
   ring();
   draw(0.016);
   if (!context)
-    el("mode").textContent = "Battle Royale · Modo compatible · 2.2.1";
+    el("mode").textContent = "Battle Royale · Modo compatible · 2.3";
   combo.hidden = !data;
   play.disabled = false;
   play.textContent = "Entrar al valle　→";

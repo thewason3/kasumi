@@ -585,6 +585,74 @@
           display: none;
         }
       }
+      #lineup:not([hidden]) {
+        display: flex;
+        gap: 4px;
+        flex-wrap: wrap;
+      }
+      #lineup button {
+        margin: 0;
+        padding: 9px clamp(5px, 0.8vw, 12px);
+        font: 700 clamp(10px, 1.1vw, 13px) Arial;
+        letter-spacing: 0.4px;
+        color: #e6eefb;
+        border: 1px solid #b4c4e344;
+        background: #142438;
+        transform: skew(-6deg);
+      }
+      #lineup button[aria-pressed="true"],
+      #lineup button:hover {
+        background: #9d3026;
+        border-color: #ff9e69;
+        color: white;
+      }
+      #portrait {
+        position: absolute;
+        left: 76%;
+        transform: translateX(-50%);
+        bottom: calc(5% + 42px);
+        color: #fff5df;
+        text-shadow: 0 2px 4px #071321;
+        text-transform: uppercase;
+        font: bold italic 16px Arial;
+        letter-spacing: 2px;
+        white-space: nowrap;
+      }
+      #schools kbd {
+        color: var(--hue);
+      }
+      #menu {
+        overflow-y: auto;
+        align-items: safe center;
+      }
+      #story {
+        margin: 6px 0 10px;
+        font-size: 14px;
+      }
+      main h2 {
+        margin-bottom: 1.5vh;
+      }
+      main #play {
+        margin: 1.8vh 0;
+        padding: 12px 25px;
+      }
+      @media (max-height: 700px) {
+        main footer {
+          line-height: 1.4;
+          font-size: 12px;
+        }
+        main h1 {
+          font-size: 54px;
+          margin-top: 8px;
+        }
+        #lineup button {
+          padding: 6px;
+        }
+        main #play {
+          margin: 8px 0;
+          padding: 9px 22px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -592,7 +660,7 @@
     <div id="flash"></div>
     <div id="hud" hidden>
       <div id="life" class="panel">
-        <span class="right" id="values"></span><small>Kasumi</small>
+        <span class="right" id="values"></span><small id="hero">Kasumi</small>
         <div class="bar"><i id="hp"></i></div>
         <div class="bar"><i id="ch"></i></div>
       </div>
@@ -606,13 +674,11 @@
     </div>
     <div id="menu">
       <main>
-        <small id="mode">Battle Royale　 /　 1 vs. 5　 /　 2.2.1</small>
+        <small id="mode">Battle Royale　 /　 1 vs. 5　 /　 2.3</small>
         <h1>KASUMI</h1>
         <h2 id="title">El valle del sello</h2>
-        <p id="story">
-          Mantén Shift para correr sobre el agua o trepar. Mientras subes, pulsa
-          Espacio para saltar hacia otro tronco.
-        </p>
+        <p id="story">Elige a tu ninja y pulsa 1 o 2 para lanzar su técnica.</p>
+        <div id="lineup" aria-label="Elegir ninja"></div>
         <button id="play" disabled>Preparando valle…</button>
         <div id="schools"></div>
         <div id="schoolInfo" aria-live="polite"></div>
@@ -630,16 +696,29 @@
         <footer>
           <b>WASD</b> Mover　 <b>Shift</b> Correr y trepar　
           <b>Espacio</b> Doble salto<br /><b>F</b> Dash　
-          <b>Clic izq. / J</b> Taijutsu　 <b>C</b> Chakra　 <b>Q</b> Kunai　
-          <b>E / clic central</b> Poder<br /><b>R</b> Sustitución　
-          <b>Ratón / ↑↓←→</b> Cámara　 <b>Esc</b> Pausa<br /><b>T</b> Fijar o
-          soltar rival　 <b>C + E</b> Poder potenciado<br /><b>Clic der. / G</b>
+          <b>Clic izq. / J</b> Combo　 <b>K</b> Patada　 <b>C</b> Chakra　
+          <b>Q</b> Kunai　 <b>E / clic central</b> Poder<br /><b>R</b>
+          Sustitución　 <b>Ratón / ↑↓←→</b> Cámara　 <b>Esc</b> Pausa<br /><b
+            >T</b
+          >
+          Fijar o soltar rival　 <b>C + E</b> Poder potenciado<br /><b
+            >Clic der. / G</b
+          >
           Bloquear　 <b>A o D + F</b> Esquivar<br /><b>Rueda / Tab</b> Elegir
-          poder　 <b>V</b> Vista libre　 <b>X</b> Autoavance
+          poder　 <b>V</b> Vista libre　 <b>X</b> Autoavance<br /><b>S + K</b>
+          Barrido　 <b>Salto + K</b> Patada aérea
         </footer>
       </main>
       <div id="preview" title="Arrastra para girar al personaje"></div>
-      <button id="combo" hidden>Ver combo · 6 golpes</button>
+      <strong id="portrait"></strong
+      ><button id="combo" hidden>Ver taijutsu · 7 golpes</button>
+      <a
+        style="left: 5%; right: auto; color: #ffd282"
+        href="./art/personajes/"
+        target="_blank"
+        rel="noopener"
+        >Galería de ninjas ↗</a
+      >
       <a href="https://github.com/thewason3/kasumi/archive/refs/heads/main.zip"
         >Descargar proyecto ↓</a
       >

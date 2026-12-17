@@ -4,13 +4,13 @@ import {
   type GLTF,
 } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { clone } from "three/examples/jsm/utils/SkeletonUtils.js";
-import { toon } from "../shaders/ink";
+import { ninjas } from "../combat/ninjas";
 
 // Una descarga. SkeletonUtils crea poses independientes sin duplicar los clips.
 const loader = new GLTFLoader();
 export async function roster() {
   const data = await loader.loadAsync(
-    import.meta.env.BASE_URL + "models/kasumi.glb?v=2.2",
+    import.meta.env.BASE_URL + "models/kasumi.glb?v=2.3",
   );
   for (const clip of data.animations) clip.optimize();
   return data;
@@ -20,60 +20,35 @@ const base = [
   0xffbc91,
 ];
 const colors = [
-  base,
-  [
-    0xb474ff, 0x632ba3, 0xeabaff, 0x302950, 0x645986, 0xb9cce6, 0xf3f6ff,
-    0xffccac,
-  ],
-  [
-    0xff9429, 0x9b4619, 0xffd754, 0x443045, 0x8c5860, 0x5a241c, 0x994f30,
-    0xc37d57,
-  ],
-  [
-    0x1be1bf, 0x117165, 0x85fff6, 0x154456, 0x32778a, 0x152630, 0x246776,
-    0xe9a982,
-  ],
-  [
-    0xff569e, 0x991845, 0xff9ba4, 0x462044, 0x8b527c, 0x650f36, 0xad3d5a,
-    0xffc49f,
-  ],
-  [
-    0xa2db41, 0x577924, 0xdeff82, 0x293e3a, 0x5c8074, 0x231a26, 0x5a4654,
-    0xba7354,
-  ],
+  [0x9c3033, 0x61232c, 0xaa6a48, 0x27303c, 0x516176, 0, 0, 0xdca07d],
+  [0x664f77, 0x41334f, 0xaa6a48, 0x322d39, 0x655a66, 0, 0, 0xd2a283],
+  [0x9a522d, 0x66381e, 0xaa6a48, 0x463932, 0x785746, 0, 0, 0x955835],
+  [0x1b6166, 0x174245, 0xaa6a48, 0x223a42, 0x43616b, 0, 0, 0xc28a6c],
+  [0x912e51, 0x5e2737, 0xaa6a48, 0x382637, 0x735462, 0, 0, 0xe4aa8d],
+  [0x657143, 0x363f27, 0xaa6a48, 0x303931, 0x505c4a, 0, 0, 0xaf7553],
 ];
-const fabric = toon(0xfffffd);
+const fabric = new T.MeshStandardMaterial({ roughness: 0.78, metalness: 0.04 });
 fabric.vertexColors = true;
 fabric.flatShading = false;
 fabric.side = T.DoubleSide;
-const line = new T.MeshBasicMaterial({ color: 0x090e1e, side: T.BackSide });
-line.name = "silhouette";
-line.onBeforeCompile = (s) => {
-  s.vertexShader = s.vertexShader.replace(
-    "#include <begin_vertex>",
-    "#include <begin_vertex>\ntransformed+=normal*.006;",
-  );
-};
-const styles = [0, 1, 2, 1, 0, 2];
 function paint(mesh: T.SkinnedMesh, id: number) {
   const g = mesh.geometry.clone();
   const col = g.getAttribute("color");
   const rgb = new T.Color(),
     old = base.map((n) => new T.Color(n)),
     palette = colors[id].map((n) => new T.Color(n));
-  if (id)
-    for (let i = 0; i < col.count; i++) {
-      rgb.fromBufferAttribute(col, i);
-      const j = old.findIndex(
-        (o) =>
-          Math.max(
-            Math.abs(o.r - rgb.r),
-            Math.abs(o.g - rgb.g),
-            Math.abs(o.b - rgb.b),
-          ) < 0.001,
-      );
-      if (j !== -1) col.setXYZ(i, palette[j].r, palette[j].g, palette[j].b);
-    }
+  for (let i = 0; i < col.count; i++) {
+    rgb.fromBufferAttribute(col, i);
+    const j = old.findIndex(
+      (o) =>
+        Math.max(
+          Math.abs(o.r - rgb.r),
+          Math.abs(o.g - rgb.g),
+          Math.abs(o.b - rgb.b),
+        ) < 0.001,
+    );
+    if (j !== -1) col.setXYZ(i, palette[j].r, palette[j].g, palette[j].b);
+  }
   mesh.geometry = g;
   mesh.material = fabric;
   mesh.castShadow = true;
@@ -86,25 +61,21 @@ export class Avatar {
   current?: T.AnimationAction;
   airborne = false;
   landing = 0;
-  constructor(data: GLTF, id: number, hardware: boolean) {
+  constructor(data: GLTF, id: number) {
     this.scene = clone(data.scene);
     this.scene.position.y = -0.89;
+    const { width, height } = ninjas[id];
+    this.scene.scale.set(width, height, width);
     const parts: T.SkinnedMesh[] = [];
     this.scene.traverse((m) => {
       if (m instanceof T.SkinnedMesh) parts.push(m);
     });
     for (const mesh of parts) {
-      if (mesh.name.startsWith("Style") && mesh.name !== "Style" + styles[id]) {
+      if (mesh.name.startsWith("Style") && mesh.name !== "Style" + id) {
         mesh.removeFromParent();
         continue;
       }
       paint(mesh, id);
-      if (hardware) {
-        const edge = new T.SkinnedMesh(mesh.geometry, line);
-        edge.bind(mesh.skeleton, mesh.bindMatrix);
-        edge.frustumCulled = false;
-        mesh.add(edge);
-      }
     }
     this.mixer = new T.AnimationMixer(this.scene);
     for (const clip of data.animations) {

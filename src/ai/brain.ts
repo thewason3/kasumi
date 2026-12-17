@@ -5,8 +5,9 @@ import type { Vector3 } from "three";
 
 // Distancia preferida, intervalo entre defensas y prioridad del pergamino.
 const profiles = [
+  { range: 5, rest: 2.25, relic: true }, // Kasumi
   { range: 1.1, rest: 2.6, relic: false }, // Rei, presión continua
-  { range: 9, rest: 2.1, relic: true }, // Akio, rayo a distancia
+  { range: 9, rest: 2.1, relic: true }, // Akio, tierra y fuego
   { range: 2.3, rest: 1.55, relic: false }, // Sora, guardia y cobertura
   { range: 7, rest: 2.35, relic: true }, // Yume, movilidad
   { range: 4, rest: 2.8, relic: false }, // Ren, fuego y cuerpo a cuerpo
@@ -26,7 +27,9 @@ type State =
 export class Brain {
   state: State = "patrol";
   target?: Fighter;
-  private profile;
+  private get profile() {
+    return profiles[this.f.identity];
+  }
   private last = new V();
   private remembered = new V();
   private memory = 0;
@@ -41,7 +44,6 @@ export class Brain {
   private recover = false;
   private observations = 0;
   constructor(public f: Fighter) {
-    this.profile = profiles[f.id - 1];
     this.side = f.id % 2 ? 1 : -1;
     this.ranged += 0.23 * f.id;
   }
@@ -156,10 +158,10 @@ export class Brain {
       enemy &&
       ready &&
       this.defend <= 0 &&
-      this.observations >= (f.id === 3 ? 0.067 : 0.1)
+      this.observations >= (f.identity === 3 ? 0.067 : 0.1)
     ) {
       this.defend = this.profile.rest;
-      if (enemy.action === "cast" || f.id === 4) {
+      if (enemy.action === "cast" || f.identity === 4) {
         if (!f.cd.dash) {
           for (const sign of [this.side, -this.side]) {
             const side = new V(-toward.z, 0, toward.x).multiplyScalar(sign);
@@ -239,15 +241,38 @@ export class Brain {
             d.copy(side);
             this.state = "flank";
           } else {
-            f.strike(enemy, toward);
+            f.strike(
+              enemy,
+              toward,
+              !f.chain && f.identity === 4
+                ? 7
+                : !f.chain && f.identity === 5
+                  ? 3
+                  : 0,
+            );
             this.punch =
               f.length +
-              (f.combo === 3 && f.id !== 1
+              (f.combo === 3 && f.identity !== 1
                 ? 0.53
                 : 0.09 + Math.random() * 0.12);
           }
         }
       } else {
+        if (!f.action && !f.cd.cast) {
+          const [main, alt] = f.ninja.arts;
+          const switchAt = [6, 0, 5.7, 0, 6, 8][f.identity];
+          const secondary =
+            f.identity === 0 || f.identity === 4
+              ? range < switchAt
+              : range > switchAt;
+          const preferred = alt !== undefined && secondary ? alt : main;
+          f.element =
+            f.chakra >= arts[preferred].cost
+              ? preferred
+              : alt !== undefined && arts[alt].cost < arts[main].cost
+                ? alt
+                : main;
+        }
         const art = arts[f.element];
         const canCast = !f.cd.cast && f.chakra >= art.cost;
         const spacing = canCast ? this.profile.range : 1.4;

@@ -397,7 +397,7 @@ export class Rig {
         Math.PI * T.MathUtils.clamp((p - 0.13) / 0.71, 0, 1),
       ),
       wind = Math.sin(Math.PI * Math.min(1, p * 3));
-    const kick = act === "strike3" || act === "strike6",
+    const kick = act === "strike3" || act === "strike6" || act === "strike7",
       seal = act === "cast" || charge;
     this.lean = damp(
       this.lean,

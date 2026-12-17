@@ -8,6 +8,7 @@ import os
 p.goto(os.getenv('GAME_URL','http://localhost:5173'))
 p.wait_for_selector('#play:enabled',timeout=30000)
 ev=p.evaluate
+p.locator("#lineup button").nth(1).click()
 result=ev("""()=>{
  document.querySelector('#play').click()
  const {player:f,input:i,step,world,fighters:fs,brains,skip}=game

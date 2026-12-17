@@ -2,7 +2,7 @@ import { arts } from "../combat/elements";
 import { Fighter, fighters, hits, blocked } from "../combat/fighter";
 import { V } from "../physics/world";
 import type { CameraController } from "./core";
-const names = ["Kasumi", "Rei", "Akio", "Sora", "Yume", "Ren"];
+import { ninjas } from "../combat/ninjas";
 const hud = document.getElementById("hud")!;
 function add(cls: string) {
   const node = document.createElement("div");
@@ -11,7 +11,7 @@ function add(cls: string) {
   hud.append(node);
   return node;
 }
-const bars = names.map((name) => {
+const bars = ninjas.map(({ name }) => {
   const node = add("enemy");
   node.innerHTML = "<span>" + name + "<b></b></span><div><i></i></div>";
   return {
@@ -60,6 +60,8 @@ export function feedback(
       (blocked(camera.position, point) && blocked(camera.position, f.p));
     if (node.hidden) continue;
     const life = Math.ceil(f.hp);
+    const title = hp.previousSibling!;
+    if (title.nodeValue !== f.ninja.name) title.nodeValue = f.ninja.name;
     if (life !== bars[f.id].last) {
       hp.textContent = "♥ " + life;
       fill.style.transform = "scaleX(" + f.hp / 100 + ")";
@@ -120,7 +122,7 @@ export function feedback(
         "  −" +
         value +
         "   /   " +
-        names[victim.id] +
+        victim.ninja.name +
         "  " +
         (victim.hp ? Math.ceil(victim.hp) + " PS" : "KO");
       marker.textContent = "╳";
@@ -143,7 +145,7 @@ export function feedback(
     ticker.hidden = false;
     ticker.textContent =
       "◎  " +
-      names[lock.id] +
+      lock.ninja.name +
       "   ·   " +
       Math.ceil(lock.hp) +
       " / 100   ·   T para soltar";
