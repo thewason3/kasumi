@@ -1,0 +1,2 @@
+Abre La-Cala.html en Chrome o Edge con aceleración gráfica. Haz clic para capturar el ratón. Esc lo libera. WASD desplazamiento, Shift carrera, espacio salto. Flechas izquierda y derecha giran la cámara, rueda para zoom. Clic o J puñetazo, F patada de práctica. Q cambia entre Kai y Rin. H oculta la interfaz. R reinicia la ruta. Sigue los tres indicadores dorados del mapa. Sin guardado ni combate contra enemigos en esta prueba.
+Base adaptada de Seed-san © VirtualCast, Inc. Entorno y arena de Poly Haven CC0. Three.js MIT.
