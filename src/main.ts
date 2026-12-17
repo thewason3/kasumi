@@ -553,6 +553,7 @@ function step() {
     keys.has("Space"),
     keys.has("KeyF"),
     input.down("KeyC") || chargeTimer > 0,
+    front,
   );
   chargeTimer = Math.max(0, chargeTimer - dt);
   keys.clear();
@@ -626,21 +627,43 @@ function hud() {
   const arrow = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"][
     ((Math.round((angle * 4) / Math.PI) % 8) + 8) % 8
   ];
+  const branch =
+    player.wall && player.chakra >= 8
+      ? player.travel.destination(p, input.forward().setY(0).normalize())
+      : undefined;
+  const turn = branch
+    ? Math.atan2(branch.x - p.x, p.z - branch.z) + input.yaw
+    : 0;
+  const guide = ["↑", "↗", "→", "↘", "↓", "↙", "←", "↖"][
+    ((Math.round((turn * 4) / Math.PI) % 8) + 8) % 8
+  ];
   write(
     "hint",
     outside
       ? arrow + "  ¡Regresa al círculo!"
-      : player.wall
-        ? "Ascenso · Chakra ↓"
-        : player.charge
-          ? player.focus === 1 &&
-            player.chakra >= art.cost + 15 &&
-            !player.cd.cast
-            ? "E · " + art.name + " potenciado"
-            : "Concentrando chakra  " + Math.floor(player.focus * 100) + "%"
-          : relic.visible
-            ? arrow + "  Pergamino secreto"
-            : "",
+      : player.travel.flying
+        ? "Salto ninja"
+        : player.wall
+          ? player.chakra >= 8
+            ? branch
+              ? guide + " Árbol · Espacio"
+              : "Espacio · Rebote"
+            : "Ascenso · Chakra ↓"
+          : player.travel.water
+            ? "Carrera sobre el agua · Chakra ↓"
+            : player.travel.wading
+              ? "Vadeo · Shift con 6 de chakra"
+              : player.charge
+                ? player.focus === 1 &&
+                  player.chakra >= art.cost + 15 &&
+                  !player.cd.cast
+                  ? "E · " + art.name + " potenciado"
+                  : "Concentrando chakra  " +
+                    Math.floor(player.focus * 100) +
+                    "%"
+                : relic.visible
+                  ? arrow + "  Pergamino secreto"
+                  : "",
   );
   const punching = player.action.startsWith("strike");
   write(
@@ -700,6 +723,12 @@ function draw(delta: number, alpha = 1) {
         (1 - Math.exp(-22 * dtAnim));
       let action = f.guarding ? "block" : f.action,
         phase = f.poseTime;
+      if (!action && f.hurt <= 0 && f.rig.avatar) {
+        if (f.travel.flying) {
+          action = "bound";
+          phase = f.travel.phase;
+        } else if (f.travel.water && f.ground && !f.wall) action = "waterRun";
+      }
       if (!started && f === player && Number.isFinite(demo)) {
         let t = demo;
         const idx = moves.findIndex((m) => {
@@ -738,6 +767,7 @@ function draw(delta: number, alpha = 1) {
       shadow.visible = !!floor;
       if (!floor) continue;
       shadow.position.copy(p).addScaledVector(down, floor.timeOfImpact - 0.054);
+      if (f.travel.water) shadow.position.y = 0.03;
       shadow.quaternion.setFromUnitVectors(axis, new V().copy(floor.normal));
       shadow.scale.set(1, 0.67, 1);
     }
@@ -842,7 +872,7 @@ async function init() {
   ring();
   draw(0.016);
   if (!context)
-    el("mode").textContent = "Battle Royale · Modo compatible · 2.1";
+    el("mode").textContent = "Battle Royale · Modo compatible · 2.2";
   combo.hidden = !data;
   play.disabled = false;
   play.textContent = "Entrar al valle　→";

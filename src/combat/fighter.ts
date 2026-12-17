@@ -1,3 +1,4 @@
+import { Traversal } from "../physics/traversal";
 import { halfSegment, radius } from "../physics/landing";
 import { sound, rush } from "../engine/sound";
 import * as T from "three";
@@ -35,6 +36,7 @@ export class Fighter {
   chakra = 100;
   buff = false;
   speed = 0;
+  travel = new Traversal();
   ground = false;
   wall = false;
   charge = false;
@@ -110,6 +112,7 @@ export class Fighter {
     jump = false,
     dash = false,
     charge = false,
+    look?: T.Vector3,
   ) {
     for (const k of Object.keys(this.cd) as (keyof typeof duration)[])
       this.cd[k] = Math.max(0, this.cd[k] - dt);
@@ -122,7 +125,35 @@ export class Fighter {
     if (this.chain <= 0) this.comboTarget = undefined;
     const p = this.p,
       v = this.body.linvel();
-    this.ground = !!ray(p, down, 1.04) && v.y < 2 && v.y > -5;
+    const tr = this.travel;
+    if (
+      this.hurt > 0 ||
+      this.action ||
+      this.guarding ||
+      dash ||
+      charge ||
+      !sprint
+    )
+      tr.cancel();
+    tr.steer(p, d, dt);
+    const floor = ray(p, down, 1.04);
+    const surfaceVy = tr.surfaceStep(
+      p,
+      v.y,
+      sprint &&
+        !!d.lengthSq() &&
+        !charge &&
+        !this.action &&
+        this.hurt <= 0 &&
+        !tr.flying &&
+        !floor?.collider.parent(),
+      this.chakra,
+      dt,
+    );
+    this.ground =
+      (!!floor && floor.normal.y > 0.5 && v.y < 2 && v.y > -5) ||
+      (tr.water && p.y > 0.79);
+    if (tr.water) this.chakra = Math.max(0, this.chakra - 17 * dt);
     if (this.ground) this.jumps = 0;
     this.charge = charge && !this.guarding && !this.action && this.hurt <= 0;
     const prior = this.focus;
@@ -133,7 +164,7 @@ export class Fighter {
     }
     this.chakra = Math.min(
       100,
-      this.chakra + dt * (this.charge ? 32 : this.buff ? 10 : 3),
+      this.chakra + dt * (this.charge ? 32 : tr.water ? 0 : this.buff ? 10 : 3),
     );
     if (this.charge) burst(p, 0x33ceff, 5, 0.6, 0.074, 0.65, 2.8, 0.83);
     if (this.hurt > 0) d.setScalar(0);
@@ -141,12 +172,21 @@ export class Fighter {
     // Dos sondas laterales cubren juntas estrechas entre tramos de muro.
     const side = new V(-d.z, 0, d.x);
     const hit =
-      sprint && d.lengthSq() && this.chakra > 1 && !this.charge
+      sprint &&
+      d.lengthSq() &&
+      this.chakra > 1 &&
+      !this.charge &&
+      !this.action &&
+      !this.guarding &&
+      !dash &&
+      this.cd.dash <= duration.dash - 0.17
         ? (ray(p, d, 0.8) ??
           ray(p.clone().addScaledVector(side, 0.14), d, 0.8) ??
           ray(p.clone().addScaledVector(side, -0.14), d, 0.8))
         : null;
+    const climbing = this.wall;
     this.wall = !!hit && Math.abs(hit.normal.y) < 0.32 && v.y < 9;
+    if (this.wall && hit) tr.grip(new V().copy(hit.normal));
     if (this.wall) {
       this.chakra -= dt * 19;
       this.jumps = 1;
@@ -166,8 +206,25 @@ export class Fighter {
       this.inv = 0.12;
     }
     const rushing = this.cd.dash > duration.dash - 0.17;
-    let vy = this.wall ? 8 : v.y;
-    if (jump && this.jumps < 2 && this.hurt <= 0) {
+    let vy = this.wall ? 8 : surfaceVy;
+    if (
+      climbing &&
+      !this.wall &&
+      sprint &&
+      v.y > 0 &&
+      !this.action &&
+      !tr.flying
+    )
+      vy = Math.max(vy, 6);
+    if (jump && tr.canSpring && this.chakra >= 8 && !rushing) {
+      this.chakra -= 8;
+      vy = tr.spring(p, look ?? d, !this.id);
+      this.jumps = 1;
+      this.wall = this.ground = false;
+    } else if (jump && this.jumps < 2 && this.hurt <= 0 && !rushing) {
+      tr.cancel();
+      tr.water = false;
+      this.ground = false;
       vy = 10;
       this.jumps++;
       this.wall = false;
@@ -184,9 +241,11 @@ export class Fighter {
               ? 1.25
               : this.action
                 ? 2
-                : sprint
-                  ? 10
-                  : 5.8) *
+                : tr.wading
+                  ? 3.2
+                  : sprint
+                    ? 10
+                    : 5.8) *
           (this.buff ? 1.26 : 1);
     const vel = (rushing ? this.dashDir : d).clone().multiplyScalar(this.speed);
     if (
@@ -238,7 +297,27 @@ export class Fighter {
           vel.addScaledVector(forward, -vel.dot(forward));
       }
     }
-    if (rushing) burst(p, 0x8dfcff, 12, 1, 0.17, 0.28, 0, 0.6);
+    if (tr.flying && !rushing) {
+      tr.propel(p, vel);
+      this.speed = vel.length();
+      this.dir.copy(vel).normalize();
+    }
+    if (rushing) {
+      const tail = p.clone().addScaledVector(this.dashDir, -0.42);
+      burst(tail, 0x8dfcff, 8, 0.7, 0.12, 0.2, 0, 0.44);
+      for (const sign of [-1, 1]) {
+        const foot = tail
+          .clone()
+          .add(
+            new V(
+              this.dashDir.z * sign * 0.25,
+              -0.36,
+              -this.dashDir.x * sign * 0.25,
+            ),
+          );
+        burst(foot, 0xe2ffff, 3, 0.1, 0.075, 0.24, 0, 0.05);
+      }
+    }
     vel.y = rushing ? 1 : vy;
     vel.add(this.push);
     this.push.multiplyScalar(0.82);
@@ -514,6 +593,7 @@ export class Fighter {
       this.inv = 0.7;
       this.hurt = 0;
       this.push.setScalar(0);
+      this.travel = new Traversal();
       this.body.setTranslation(next, true);
       this.body.setLinvel(new V(), true);
       this.cancelCombo();
@@ -636,6 +716,7 @@ export function resetBattle(spawns: number[][]) {
   for (const f of fighters) {
     const [x, z] = spawns[f.id];
     Object.assign(f, {
+      travel: new Traversal(),
       hp: 100,
       chakra: 100,
       buff: false,

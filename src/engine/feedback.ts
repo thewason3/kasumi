@@ -1,3 +1,4 @@
+import { arts } from "../combat/elements";
 import { Fighter, fighters, hits, blocked } from "../combat/fighter";
 import { V } from "../physics/world";
 import type { CameraController } from "./core";
@@ -65,6 +66,14 @@ export function feedback(
       bars[f.id].last = life;
     }
     node.classList.toggle("target", lock === f);
+    const tell = f.guarding
+      ? "Guardia"
+      : f.charge
+        ? "Chakra"
+        : f.action === "cast" && !f.fired
+          ? arts[f.casting].name
+          : "";
+    if ((node.dataset.tell ?? "") !== tell) node.dataset.tell = tell;
     let x = Math.min(
         innerWidth - 58,
         Math.max(58, (1 + screen.x) * innerWidth * 0.5),

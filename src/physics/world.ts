@@ -39,6 +39,7 @@ export function rand() {
   seed = (seed * 16807) % 2147483647;
   return seed / 2147483647;
 }
+export const trees: { base: T.Vector3; r: number; top: number }[] = [];
 export const trunks: T.Vector3[] = [];
 export const sun = new T.DirectionalLight(0xffebba, 2.25);
 export const spawns = [
@@ -168,6 +169,7 @@ export async function createWorld() {
     const r = 1 + rand() * 1.3,
       h = 8 + rand() * 8;
     trunks.push(new V(x, y, z));
+    trees.push({ base: new V(x, y, z), r: r * 0.94, top: y + h });
     prop("wood", 0x684336, x, y + h / 2 - 1, z, r, h + 2, r);
     world.createCollider(
       R.ColliderDesc.cylinder(h / 2 + 1, r * 0.94).setTranslation(
@@ -303,7 +305,8 @@ export async function createWorld() {
         list.length,
       );
     list.forEach((v, i) => m.setMatrixAt(i, v));
-    m.name=type;m.receiveShadow = type!=="leaf";
+    m.name = type;
+    m.receiveShadow = type !== "leaf";
     m.castShadow = type !== "leaf";
     scene.add(m);
   }

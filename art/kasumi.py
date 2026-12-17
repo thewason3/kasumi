@@ -649,8 +649,8 @@ def pose(name, t):
     theta = t * 2 * pi
     stride = sin(theta)
     wave = cos(theta)
-    sprint = name == "sprint"
-    loc = name in ["run", "sprint", "climb"]
+    sprint = name in ("sprint", "waterRun")
+    loc = name in ["run", "sprint", "climb", "waterRun"]
     kick = name in ("strike3", "strike6")
     arm_side = -1 if name in ("strike1", "strike4", "strike6") else 1
     attack = name.startswith("strike")
@@ -670,6 +670,16 @@ def pose(name, t):
         lean = 4 * stride
         drop = 0.028 + 0.052 * wave**2
         side = 0.022 * wave
+        if name == "waterRun":
+            pitch = 31 + 4 * wave**2
+            lean = 9 * stride
+            side = 0.063 * stride
+            drop = 0.068 + 0.039 * wave**2
+    elif name == "bound":
+        pitch = 26 + 32 * sin(pi * t)
+        twist = 14 * wave
+        lean = 9 * stride
+        drop = 0.08
     elif attack:
         a = arm_side
         pitch = 9 + strike * (9 if not kick else -18) - 5 * wind
@@ -751,6 +761,9 @@ def pose(name, t):
             rise = (0.32 if sprint else 0.255) * max(0, -sin(cycle * 2 * pi)) ** 1.2
             if name == "climb":
                 rise *= 1.25
+            if name == "waterRun":
+                spread = 12 + 5 * s * stride
+                rise *= 1.14
             toe = 48 * rise / 0.32
         else:
             rise = 0
@@ -767,6 +780,11 @@ def pose(name, t):
             toe = 30
         if name == "dash":
             thigh, shin = (-87, 99) if s == 1 else (39, 12)
+        if name == "bound":
+            thigh = -48 + s * 59 * cos(pi * t)
+            shin = 62 - s * 40 * cos(pi * t)
+            toe = 37
+            spread = 14
         if name == "strike6" and s == 1:
             thigh, shin = -51, 98
         if kick and s == arm_side:
@@ -793,6 +811,13 @@ def pose(name, t):
                 upper = -98 + 59 * s * wave
                 elbow = -32
                 out = 22
+            if name == "waterRun":
+                upper = 14 + 10 * s * wave
+                out = 39 + 9 * s * stride
+        elif name == "bound":
+            upper = 16 - (90 + 58 * s) * t**2
+            elbow = -18 - 25 * t
+            out = 26 + 36 * sin(pi * t)
         elif name == "block":
             upper, elbow, inward, out = -58, -122, 26, 6
         elif name in ["guard", "throw"] or attack:
@@ -860,7 +885,7 @@ def pose(name, t):
         )
         for j in range(3):
             flap = sin(theta - j * 0.84 + s * 0.55)
-            angle = (27 if loc or name == "dash" else -17) - pitch
+            angle = (27 if loc or name in ("dash", "bound") else -17) - pitch
             rotate(
                 "Silk" + k + str(j),
                 (angle if j == 0 else -4) + flap * 8,
@@ -876,6 +901,8 @@ lengths = {
     "run": 18,
     "sprint": 14,
     "climb": 20,
+    "bound": 23,
+    "waterRun": 15,
     "air": 24,
     "land": 8,
     "dash": 6,

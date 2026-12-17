@@ -3,7 +3,15 @@
 
 Juego local para un jugador con teclado y ratón. Si WebGL 2 no está disponible se activa el renderizado por CPU. Usa un navegador de escritorio con aceleración gráfica. Personajes, escenarios y sonidos generados por código. No requiere servicios de terceros durante la partida.
 
-## Versión 2.1 · Cinco elementos
+## Versión 2.2 · Movimiento y rivales
+
+Mantén Shift al avanzar para cruzar el río sobre la superficie. Se necesitan 6 puntos de chakra para empezar y se consumen 17 por segundo. Si te quedas sin chakra o sueltas Shift, pasas a vadear y puedes volver a la orilla. El puente sigue siendo una ruta sin coste.
+
+Al trepar con Shift, pulsa Espacio para impulsarte por 8 puntos de chakra. La flecha junto a «Árbol» indica un tronco alcanzable. Mantén V para mirar alrededor sin cambiar el rumbo. Si no hay un tronco adecuado, rebotas desde la pared. Mantén Shift durante el salto para conservar la asistencia al llegar.
+
+Cada rival tiene preferencias propias. Rei presiona de cerca, Akio mantiene la distancia, Sora prioriza la defensa, Yume se desplaza por los flancos y Ren combina Katon con taijutsu. Pueden anticipar el movimiento, esquivar, bloquear, contraatacar, buscar el pergamino o retirarse. Las etiquetas sobre la vida indican guardia, canalización o técnica en preparación.
+
+## Cinco elementos
 
 Elige el elemento inicial en el menú. Durante el combate, gira la rueda para cambiar de técnica y pulsa E o el botón central para lanzarla. Las teclas 1 a 5 seleccionan y lanzan en una pulsación. También puedes pulsar Tab y hacer clic en la barra lateral. Las cinco técnicas comparten recarga, determinada por la última que lanzaste.
 
@@ -25,7 +33,7 @@ La cámara conserva la dirección del ratón durante el acercamiento. La tecla T
 
 Arrastra al personaje en la portada para girarlo. Pulsa **Ver combo** para revisar los seis movimientos a cámara lenta. En la partida, los golpes siguen el tiempo del combate.
 
-Los seis luchadores comparten un modelo con tres peinados y seis paletas. Cada uno tiene su propia pose. Hay 19 animaciones para desplazamiento, salto, escalada, aterrizaje, guardia, ataques, carga y reacción al daño. En modo compatible, los rivales a 15 m o más usan el modelo simplificado para reducir el trabajo de la CPU.
+Los seis luchadores comparten un modelo con tres peinados y seis paletas. Cada uno tiene su propia pose. Hay 21 animaciones para desplazamiento, salto, escalada, aterrizaje, guardia, ataques, carga y reacción al daño. En modo compatible, los rivales a 15 m o más usan el modelo simplificado para reducir el trabajo de la CPU.
 
 El [archivo editable de Blender](art/Kasumi.blend) incluye la malla, el esqueleto y las acciones. El navegador descarga [un único GLB](public/models/kasumi.glb). Para regenerar ambos archivos desde la raíz, usa Blender 4.3.2 y ejecuta el comando siguiente. Guarda antes una copia de las ediciones manuales porque el proceso sobrescribe ambos archivos.
 
@@ -60,7 +68,7 @@ Queda en pie frente a cinco rivales. La primera contracción empieza a los 30 s.
 | Esc o P | Pausa |
 
 ## Pruebas
-Con Vite en localhost:5173, Python 3, Playwright para Python y Chromium en /usr/bin/chromium, ejecuta `npm test`, `python3 tests/melee.py`, `python3 tests/landing.py`, `python3 tests/animation.py`, `python3 tests/combat.py`, `python3 tests/mouse.py` y `python3 tests/elements.py`. Los escenarios controlados suspenden la decisión de los bots para aislar colisiones, daño, cierre, victoria y reinicio. Las herramientas de inspección de partida solo se incluyen en desarrollo.
+Con Vite en localhost:5173, Python 3, Playwright para Python y Chromium en /usr/bin/chromium, ejecuta `npm test`, `python3 tests/melee.py`, `python3 tests/landing.py`, `python3 tests/animation.py`, `python3 tests/combat.py`, `python3 tests/mouse.py`, `python3 tests/elements.py`, `python3 tests/traversal.py` y `python3 tests/ai.py`. Los escenarios controlados suspenden la decisión de los bots para aislar colisiones, daño, cierre, victoria y reinicio. Las herramientas de inspección de partida solo se incluyen en desarrollo.
 
 ## Extender
 Consulta [el documento de diseño](docs/GDD_ROADMAP.md). Para probar un modelo externo, llama a `await player.rig.replace('/avatar.glb', ['/clips.glb'])` tras crear al jugador. Usa eje Y vertical, frente +Z, mismo esqueleto y nombres idle, run, air, charge, strike1, strike2, strike3, cast y throw.

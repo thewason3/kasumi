@@ -30,7 +30,7 @@ with sync_playwright() as w:
     }""")
     print(result["poses"])
     assert (
-        result["count"] == 19
+        result["count"] == 21
         and result["independent"] == 6
         and len(set(result["styles"])) == 6
     )
